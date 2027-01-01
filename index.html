@@ -118,7 +118,7 @@ footer{color:var(--muted);font-size:.85rem;margin-top:24px}
 </section>
 </div>
 
-<footer id="footer">地圖數據 © OpenStreetMap contributors (ODbL)。座標只供參考，唔可以用嚟放線。</footer>
+<footer id="footer">地圖數據 © OpenStreetMap contributors (ODbL)。座標只供參考。</footer>
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -149,7 +149,7 @@ zh:{
  phA:'打頭幾個字即出建議，例如：彌敦 / Nathan',phB:'打頭幾個字即出建議，例如：亞皆老 / Argyle',
  engSearch:'搵路口座標',example:'填範例',
  engHelp:'打頭一兩個字即出建議：中英文都得，連十八區，㩒一條就填好；青山公路、大埔公路呢類分段路會列出各段連區畀你揀。揀好街道一，㩒「顯示路口清單」就出佢嘅路口清單，㩒一個就填入街道二搜尋；想揀好街道一就自動出清單，可以開「自動顯示相關道路」（預設熄），或者自己打街道二。',
- footer:'地圖數據 © OpenStreetMap contributors (ODbL)。座標只供參考，唔可以用嚟放線。',
+ footer:'地圖數據 © OpenStreetMap contributors (ODbL)。座標只供參考。',
  myPos:'我的位置',nearestJunction:'最近路口',junctionPos:'路口位置',
  mapNear:'你附近嘅地圖',mapAriaBoth:'地圖：綠色標記係我的位置，紅色標記係最近路口',mapAria:'地圖',
  gpsChecking:'查緊你附近嘅路口…',
@@ -161,7 +161,7 @@ zh:{
  distShare:d=>d<5?'就喺路口邊':'距離路口約'+Math.round(d)+'米',
  copyShare:'複製分享文字',copied:'已複製',copyFail:'複製唔到，請再試',waShare:'WhatsApp 分享我的位置',
  geoUnsupported:'呢部機唔支援定位，用示範模式。',locating:'定位中…',
- geoDenied:'定位被封鎖，冇彈出容許提示。呢個封鎖喺 Muse 嗰層，唔係 Safari 設定問題。\n1. 㩒右上角「…」→ Device permissions，直接㩒「Location　Blocked」嗰行，有 Allow／Ask 揀就揀佢\n2. 嗰行㩒唔入，就㩒 Reset permissions，再㩒「定位：我喺邊」，彈出提示時揀 Allow\nReset 完仍然 Blocked、又冇提示彈出，係 Muse 個分享框未放行定位，呢頁改唔到。GPS 喺 Muse app 入面照用得；未開到之前，呢度可以用旺角示範，工程版查詢唔受影響。',
+ geoDenied:'未有定位權限，攞唔到 GPS 位置。\n請容許呢個網站使用定位／GPS：瀏覽器彈出提示時揀「允許」；如果冇彈出提示，就去瀏覽器嘅網站設定，將「位置／定位」改做「允許」，然後返嚟再㩒「定位：我喺邊」。\n未開到之前，可以用旺角示範，工程版查詢唔受影響。',
  geoTimeout:'定位逾時，行去空曠啲嘅地方再試，或用旺角示範。',
  geoFail:'定位失敗，檢查定位權限，或用旺角示範。',
  suggNone:raw=>'搵唔到「'+raw+'」嘅街道，檢查吓串法，或打全名直接搜尋。',
@@ -197,7 +197,7 @@ en:{
  phB:'Type to search, e.g. Argyle / 亞皆老',
  engSearch:'Find junction coordinates',example:'Fill example',
  engHelp:'Type the first character or two for suggestions: Chinese or English, with all 18 districts — tap one to fill it in. Segmented roads such as Castle Peak Road and Tai Po Road list each section with its district for you to choose. Once Street 1 is chosen, tap “Junction list” to see its junctions and tap one to fill Street 2 and search; or turn on “Auto-show related” (off by default) to show the list automatically, or just type Street 2 yourself.',
- footer:'Map data © OpenStreetMap contributors (ODbL). Coordinates are for reference only — not for setting out.',
+ footer:'Map data © OpenStreetMap contributors (ODbL). Coordinates are for reference only.',
  myPos:'My location',nearestJunction:'Nearest junction',junctionPos:'Junction location',
  mapNear:'Map of your area',
  mapAriaBoth:'Map: green marker is my location, red marker is the nearest junction',mapAria:'Map',
@@ -210,7 +210,7 @@ en:{
  distShare:d=>d<5?'right at the junction':'about '+Math.round(d)+' m away',
  copyShare:'Copy share text',copied:'Copied',copyFail:'Copy failed, please try again',waShare:'WhatsApp: share my location',
  geoUnsupported:"This device doesn't support location. Use the demo.",locating:'Locating…',
- geoDenied:'Location is blocked and no Allow prompt appeared. The block sits in the Muse layer, not in your Safari settings.\n1. Tap “…” at the top right → Device permissions, then tap the “Location　Blocked” row itself and choose Allow/Ask if offered\n2. If that row does not open, tap Reset permissions, then tap “Locate: where am I” again and choose Allow when prompted\nIf it still shows Blocked after Reset with no prompt, the Muse share frame is not delegating location and this page cannot change that. GPS still works inside the Muse app; until then, use the Mong Kok demo here — the engineering search is unaffected.',
+ geoDenied:'Location permission is off, so your GPS position could not be obtained.\nPlease allow this site to use GPS/positioning: choose “Allow” if the browser prompts you; if no prompt appears, open the browser’s site settings, set Location to “Allow”, then come back and tap “Locate: where am I” again.\nUntil then, you can use the Mong Kok demo — the engineering search is unaffected.',
  geoTimeout:'Location timed out. Move somewhere more open and try again, or use the Mong Kok demo.',
  geoFail:'Location failed. Check location permission, or use the Mong Kok demo.',
  suggNone:raw=>'No street found for “'+raw+'”. Check the spelling, or type the full name to search directly.',
@@ -506,12 +506,11 @@ function renderGps(){
   pairRow('Apple Maps','https://maps.apple.com/?q='+lat+','+lon,
    'https://maps.apple.com/?q='+junction.lat+','+junction.lon));
 }
-/* This page requires the geolocation device permission. It is requested
-   only here, directly inside the tap handler, so the host/browser can show
-   its Allow prompt; nothing asks for location on page load. If the host
-   frame does not delegate geolocation, the call fails at once with
-   PERMISSION_DENIED and no prompt — the geoDenied message then walks the
-   visitor through resetting the remembered device permission. */
+/* Geolocation is requested only here, directly inside the tap handler,
+   so the browser can show its Allow prompt; nothing asks for location on
+   page load. On PERMISSION_DENIED the geoDenied message reminds the
+   visitor to allow GPS/positioning for this site in the browser
+   settings and tap again. */
 $('locate').onclick=()=>{
  if(!navigator.geolocation){setStatus('gpsStatus','geoUnsupported');return;}
  $('locate').disabled=true;setStatus('gpsStatus','locating');
