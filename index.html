@@ -94,7 +94,7 @@ footer{color:var(--muted);font-size:.85rem;margin-top:24px}
 <div id="paneGps">
 <section class="card">
 <button class="primary" id="locate">定位：我喺邊</button>
-<div class="actions"><button class="ghost" id="demo">冇 GPS？用旺角示範</button></div>
+<div class="actions" id="demoRow"><button class="ghost" id="demo">冇 GPS？用旺角示範</button></div>
 <p id="gpsStatus" class="meta">㩒上面粒掣，容許定位。</p>
 <div id="gpsResults"></div>
 </section>
@@ -432,14 +432,31 @@ function appendMap(box,lat,lon,junction){
  }
 }
 let gpsState=null,gpsSeq=0;
-async function findNearest(lat,lon){
+/* Once a real GPS fix has put the correct map on screen the Mong Kok demo
+   is redundant, so its button goes away for the rest of the session. */
+function hideDemo(){$('demoRow').hidden=true;}
+/* The map is tall enough to push the share buttons below the fold on a
+   phone, so after a fresh result scroll down just enough to bring the
+   last row (Apple Maps) clear of the bottom browser/tab bar — keeping as
+   much of the map in view as possible. Re-renders (language switch) do
+   not scroll. */
+function revealResult(target){
+ if(!target)return;
+ setTimeout(()=>{
+  const viewH=(window.visualViewport&&window.visualViewport.height)||window.innerHeight;
+  const overflow=target.getBoundingClientRect().bottom-(viewH-88);
+  if(overflow>0)window.scrollBy({top:overflow,
+   behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+ },90);
+}
+async function findNearest(lat,lon,fromGps){
  const seq=++gpsSeq;
  const box=$('gpsResults');clearMapsIn(box);box.replaceChildren();gpsState=null;
  setStatus('gpsStatus','gpsChecking');
  const q=`[out:json][timeout:25];way(around:350,${lat},${lon})["highway"~"${classRe}"]["name"];out body geom;`;
  let data;
  try{data=await overpass(q);}
- catch(e){if(seq!==gpsSeq)return;gpsState={type:'mapOnly',lat,lon};setStatus('gpsStatus','gpsQueryFail',failReason(e));renderGps();return;}
+ catch(e){if(seq!==gpsSeq)return;gpsState={type:'mapOnly',lat,lon};setStatus('gpsStatus','gpsQueryFail',failReason(e));if(fromGps)hideDemo();renderGps(true);return;}
  if(seq!==gpsSeq)return;
  const ways=data.elements.filter(w=>w.type==='way'&&w.nodes&&w.geometry&&w.nodes.length===w.geometry.length);
  const nodeMap=new Map();
@@ -450,17 +467,18 @@ async function findNearest(lat,lon){
  const junction=[...nodeMap.values()].filter(j=>j.names.size>=2)
   .map(j=>({...j,d:dist(lat,lon,j.lat,j.lon)}))
   .sort((a,b)=>a.d-b.d)[0];
- if(!junction){gpsState={type:'mapOnly',lat,lon};setStatus('gpsStatus','gpsNone');renderGps();return;}
+ if(!junction){gpsState={type:'mapOnly',lat,lon};setStatus('gpsStatus','gpsNone');if(fromGps)hideDemo();renderGps(true);return;}
  hideStatus('gpsStatus');
  gpsState={type:'found',lat,lon,junction:{lat:junction.lat,lon:junction.lon,d:junction.d,
   names:[...junction.names.values()].map(n=>({zh:n.zh||'',en:n.en||'',display:n.display}))}};
- renderGps();
+ if(fromGps)hideDemo();
+ renderGps(true);
 }
-function renderGps(){
+function renderGps(reveal){
  const box=$('gpsResults');clearMapsIn(box);box.replaceChildren();
  if(!gpsState)return;
  const lat=gpsState.lat,lon=gpsState.lon;
- if(gpsState.type==='mapOnly'){appendMap(box,lat,lon);return;}
+ if(gpsState.type==='mapOnly'){appendMap(box,lat,lon);if(reveal)revealResult(box.lastElementChild);return;}
  const junction=gpsState.junction;
  const zhNames=junction.names.map(n=>n.zh||n.display).join(' × ');
  const enNames=junction.names.map(n=>n.en||'').filter(Boolean).join(' × ');
@@ -501,10 +519,10 @@ function renderGps(){
    dotLink(service,t('junctionPos'),junctionHref,'red'));
   return row;
  };
- box.append(shareRow,
-  pairRow('Google Maps',myLink,junctionLink),
-  pairRow('Apple Maps','https://maps.apple.com/?q='+lat+','+lon,
-   'https://maps.apple.com/?q='+junction.lat+','+junction.lon));
+ const appleRow=pairRow('Apple Maps','https://maps.apple.com/?q='+lat+','+lon,
+   'https://maps.apple.com/?q='+junction.lat+','+junction.lon);
+ box.append(shareRow,pairRow('Google Maps',myLink,junctionLink),appleRow);
+ if(reveal)revealResult(appleRow);
 }
 /* Geolocation is requested only here, directly inside the tap handler,
    so the browser can show its Allow prompt; nothing asks for location on
@@ -515,7 +533,7 @@ $('locate').onclick=()=>{
  if(!navigator.geolocation){setStatus('gpsStatus','geoUnsupported');return;}
  $('locate').disabled=true;setStatus('gpsStatus','locating');
  navigator.geolocation.getCurrentPosition(
-  p=>{$('locate').disabled=false;myPos=p.coords;findNearest(p.coords.latitude,p.coords.longitude);},
+  p=>{$('locate').disabled=false;myPos=p.coords;findNearest(p.coords.latitude,p.coords.longitude,true);},
   e=>{$('locate').disabled=false;setStatus('gpsStatus',e.code===1?'geoDenied':e.code===3?'geoTimeout':'geoFail');},
   {enableHighAccuracy:true,timeout:15000,maximumAge:0});
 };
