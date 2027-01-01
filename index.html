@@ -1,0 +1,6527 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark"><link rel="icon" href="data:,">
+<title>HK Junction Finder Prototype</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{color-scheme:light dark;--bg:#edf2ef;--card:#fff;--text:#122620;--muted:#4d635c;--line:#c2d2cb;--accent:#00594f;--onaccent:#fff;--soft:#e2f0eb;--amber:#b45309;--ambersoft:#fdf0dd}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1714;--card:#16241f;--text:#eaf4f0;--muted:#a9c2b9;--line:#38524a;--accent:#3ec9b6;--onaccent:#06231f;--soft:#1b332c;--amber:#fbbf24;--ambersoft:#33270f}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"PingFang HK","Microsoft JhengHei",sans-serif;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button,input{min-height:44px}
+main{max-width:760px;margin:auto;padding:16px 14px 40px}
+.k{letter-spacing:.13em;text-transform:uppercase;font-size:.72rem;font-weight:800;color:var(--accent)}
+h1{font-size:1.9rem;margin:.15em 0}h2{font-size:1.15rem;margin:.4em 0}.sub{color:var(--muted);margin:.2em 0 14px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+.tabs button{font:inherit;font-weight:800;padding:14px 8px;border-radius:12px;border:2px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--accent);color:var(--onaccent)}
+section.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
+button.primary{font:inherit;font-weight:800;width:100%;padding:16px;border:0;border-radius:12px;background:var(--accent);color:var(--onaccent);cursor:pointer;font-size:1.05rem}
+button.primary:disabled{opacity:.55}
+button.ghost,a.btn{font:inherit;font-weight:700;display:inline-block;padding:10px 14px;border:1.5px solid var(--accent);border-radius:10px;background:transparent;color:var(--accent);text-decoration:none;cursor:pointer}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.big{font-size:1.45rem;font-weight:800;line-height:1.3}
+.place{padding-top:4px}.place p{margin:8px 0 0}
+.corner{display:inline-block;background:var(--ambersoft);border-radius:8px;padding:3px 10px;font-weight:800;color:var(--amber)}
+.meta{color:var(--muted);font-size:.92rem}
+#gpsStatus{white-space:pre-line}
+.cand{border-top:1px solid var(--line);padding:12px 0}.cand:first-of-type{border-top:0}
+.lenBox{margin-top:10px}.lenBox p{margin:8px 0}
+label{display:block;font-weight:700;margin:12px 0 4px}
+.field{position:relative;scroll-margin-top:12px}
+input{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;scroll-margin-top:12px}
+.sugg{position:absolute;left:0;right:0;top:calc(100% + 4px);background:var(--card);border:1px solid var(--line);border-radius:10px;z-index:5;overflow-y:auto;max-height:min(52vh,430px);max-height:min(52dvh,430px);box-shadow:0 8px 24px rgba(0,0,0,.18);overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.sugg button{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-top:1px solid var(--line);padding:11px 12px;cursor:pointer;touch-action:pan-y}
+.sugg button:first-child{border-top:0}.sugg small{color:var(--muted)}
+.sugg .note{padding:9px 12px;color:var(--muted);font-size:.88rem;border-top:1px solid var(--line)}
+.sugg .note:first-child{border-top:0}
+.coords{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+iframe{width:100%;height:300px;border:1px solid var(--line);border-radius:10px;margin-top:10px}
+#status{margin:12px 2px;color:var(--muted)}
+[hidden]{display:none!important}
+footer{color:var(--muted);font-size:.85rem;margin-top:24px}
+.map{width:100%;height:320px;border:1px solid var(--line);border-radius:10px;margin-top:10px;z-index:0}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin:8px 2px 0;font-weight:700}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.dot{width:14px;height:14px;border-radius:50%;display:inline-block;flex:none;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.dot.green{background:#16a34a}.dot.red{background:#dc2626}
+.pinwrap{background:none;border:0}
+.pin{width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.45);position:relative}
+.pin::after{content:"";position:absolute;inset:7px;background:#fff;border-radius:50%}
+.pin.green{background:#16a34a}.pin.red{background:#dc2626}
+.maplabel{font:700 12px/1.3 system-ui,-apple-system,"PingFang HK",sans-serif;color:#122620;background:rgba(255,255,255,.92);border:1px solid rgba(0,0,0,.2);border-radius:6px;padding:2px 6px;box-shadow:none}
+.maplabel::before{display:none}
+.pairRow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.pairRow a.btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;padding:10px 6px;line-height:1.35}
+.btnTop{font-size:.85rem;font-weight:700;color:var(--muted)}
+.btnBottom{display:inline-flex;align-items:center;gap:7px;font-weight:800}
+.shareRow{display:grid;grid-template-columns:1.4fr 1fr;gap:8px;margin-top:14px}
+.shareRow a.btn,.shareRow button.ghost{display:flex;align-items:center;justify-content:center;text-align:center;padding:12px 6px}
+.fieldHead{margin:12px 0 4px}
+.fieldHead label{margin:0}
+.streetControls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 8px;font-size:.92rem}
+.streetControls .autoToggle{margin-left:auto}
+#junctionShow{padding:8px 12px}
+#junctionShow:disabled{opacity:.45;cursor:default}
+.autoToggle{display:inline-flex;align-items:center;gap:8px;font:inherit;font-weight:700;color:var(--accent);background:none;border:0;cursor:pointer;padding:6px 2px}
+.autoToggle .switch{width:50px;height:30px;border-radius:999px;background:var(--line);position:relative;flex:none;transition:background .15s}
+.autoToggle .knob{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35);transition:left .15s}
+.autoToggle[aria-checked=true] .switch{background:var(--accent)}
+.autoToggle[aria-checked=true] .knob{left:23px}
+.junctionPanel{margin-top:10px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.junctionHead{padding:10px 12px;font-weight:800;background:var(--soft)}
+.junctionList{max-height:min(46vh,360px);max-height:min(46dvh,360px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.junctionList button{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;font:inherit;color:inherit;background:var(--card);border:0;border-top:1px solid var(--line);padding:11px 12px;cursor:pointer;touch-action:pan-y}
+.junctionList button:first-child{border-top:0}
+.junctionList button[aria-current=true]{background:var(--soft)}
+.jNum{color:var(--muted);font-variant-numeric:tabular-nums;min-width:2em;flex:none}
+.jName{font-weight:700;min-width:0;overflow-wrap:anywhere}.jName small{color:var(--muted);font-weight:400}
+.jPts{margin-left:auto;color:var(--muted);font-size:.88rem;white-space:nowrap}
+.junctionMsg{padding:12px;color:var(--muted)}
+.langRow{display:flex;justify-content:flex-end;gap:6px;margin:0 0 8px}
+.langRow button{font:inherit;font-weight:800;padding:6px 18px;border-radius:999px;border:1.5px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer}
+.langRow button[aria-pressed=true]{background:var(--accent);color:var(--onaccent)}
+</style></head>
+<body>
+<main>
+<div class="langRow" role="group" aria-label="語言 / Language"><button id="langZh" type="button" aria-pressed="true">繁</button><button id="langEn" type="button" aria-pressed="false">ENG</button></div>
+<p class="sub" id="sub">知你喺邊個路口、路口邊一方，一鍵 WhatsApp 分享。</p>
+
+<div class="tabs" role="tablist">
+<button id="tabGps" role="tab" aria-selected="true">我喺邊</button>
+<button id="tabEng" role="tab" aria-selected="false">搵路口（工程）</button>
+</div>
+
+<div id="paneGps">
+<section class="card">
+<button class="primary" id="locate">定位：我喺邊</button>
+<div class="actions"><button class="ghost" id="demo">冇 GPS？用旺角示範</button></div>
+<p id="gpsStatus" class="meta">㩒上面粒掣，容許定位。</p>
+<div id="gpsResults"></div>
+</section>
+</div>
+
+<div id="paneEng" hidden>
+<section class="card">
+<form id="engForm">
+<div class="fieldHead"><label for="roadA" id="labelA">街道一</label>
+<div class="streetControls"><button type="button" class="ghost" id="junctionShow" aria-controls="junctionPanel" aria-expanded="false" disabled>顯示路口清單</button>
+<button type="button" id="junctionAuto" class="autoToggle" role="switch" aria-checked="false" aria-controls="junctionPanel"><span id="autoLabel">自動顯示相關道路</span><span class="switch" aria-hidden="true"><span class="knob"></span></span></button></div></div>
+<div class="field"><input id="roadA" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="suggA" placeholder="打頭幾個字即出建議，例如：彌敦 / Nathan"><div class="sugg" id="suggA" role="listbox" hidden></div></div>
+<div id="junctionPanel" class="junctionPanel" hidden></div>
+<label for="roadB" id="labelB">街道二</label>
+<div class="field"><input id="roadB" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="suggB" placeholder="打頭幾個字即出建議，例如：亞皆老 / Argyle"><div class="sugg" id="suggB" role="listbox" hidden></div></div>
+<div class="actions"><button class="primary" id="engSearch" type="submit" style="width:auto;padding:12px 22px">搵路口座標</button>
+<button class="ghost" id="engExample" type="button">填範例</button></div>
+</form>
+<p id="engStatus" class="meta">打頭一兩個字即出建議：中英文都得，連十八區，㩒一條就填好；青山公路、大埔公路呢類分段路會列出各段連區畀你揀。揀好街道一，㩒「顯示路口清單」就出佢嘅路口清單，㩒一個就填入街道二搜尋；想揀好街道一就自動出清單，可以開「自動顯示相關道路」（預設熄），或者自己打街道二。</p>
+<div id="engResults"></div>
+</section>
+</div>
+
+<footer id="footer">地圖數據 © OpenStreetMap contributors (ODbL)。座標只供參考，唔可以用嚟放線。</footer>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const el=(t,x,c)=>{const n=document.createElement(t);if(x)n.textContent=x;if(c)n.className=c;return n;};
+const link=(t,h,c)=>{const n=el('a',t,'btn'+(c?' '+c:''));n.href=h;n.target='_blank';n.rel='noopener noreferrer';return n;};
+/* Two-line map button: service name on top, coloured-dot target below. */
+const dotLink=(service,t,h,color)=>{const n=link('',h);
+ const bottom=el('span',null,'btnBottom');
+ bottom.append(el('span',null,'dot '+color),document.createTextNode(t));
+ n.append(el('span',service,'btnTop'),bottom);return n;};
+
+/* Language: Traditional Chinese (default) and English only — the 繁 / ENG
+   buttons at the top switch every UI string instantly, including results
+   already on screen (they re-render from cached state, no new lookup).
+   Street names stay bilingual as data; district names translate. */
+let lang='zh';
+const DISTRICT_EN={'中西區':'Central and Western District','灣仔區':'Wan Chai District','東區':'Eastern District','南區':'Southern District','油尖旺區':'Yau Tsim Mong District','深水埗區':'Sham Shui Po District','九龍城區':'Kowloon City District','黃大仙區':'Wong Tai Sin District','觀塘區':'Kwun Tong District','荃灣區':'Tsuen Wan District','屯門區':'Tuen Mun District','元朗區':'Yuen Long District','北區':'North District','大埔區':'Tai Po District','西貢區':'Sai Kung District','沙田區':'Sha Tin District','葵青區':'Kwai Tsing District','離島區':'Islands District'};
+const CORNER={zh:{NE:'東北方',NW:'西北方',SE:'東南方',SW:'西南方'},
+ en:{NE:'north-east side',NW:'north-west side',SE:'south-east side',SW:'south-west side'}};
+const STR={
+zh:{
+ sub:'知你喺邊個路口、路口邊一方，一鍵 WhatsApp 分享。',
+ tabGps:'我喺邊',tabEng:'搵路口（工程）',locate:'定位：我喺邊',demo:'冇 GPS？用旺角示範',
+ gpsHint:'㩒上面粒掣，容許定位。',
+ street1:'街道一',street2:'街道二',autoRelated:'自動顯示相關道路',
+ phA:'打頭幾個字即出建議，例如：彌敦 / Nathan',phB:'打頭幾個字即出建議，例如：亞皆老 / Argyle',
+ engSearch:'搵路口座標',example:'填範例',
+ engHelp:'打頭一兩個字即出建議：中英文都得，連十八區，㩒一條就填好；青山公路、大埔公路呢類分段路會列出各段連區畀你揀。揀好街道一，㩒「顯示路口清單」就出佢嘅路口清單，㩒一個就填入街道二搜尋；想揀好街道一就自動出清單，可以開「自動顯示相關道路」（預設熄），或者自己打街道二。',
+ footer:'地圖數據 © OpenStreetMap contributors (ODbL)。座標只供參考，唔可以用嚟放線。',
+ myPos:'我的位置',nearestJunction:'最近路口',junctionPos:'路口位置',
+ mapNear:'你附近嘅地圖',mapAriaBoth:'地圖：綠色標記係我的位置，紅色標記係最近路口',mapAria:'地圖',
+ gpsChecking:'查緊你附近嘅路口…',
+ gpsQueryFail:r=>'地圖查詢失敗'+(r?'（'+r+'）':'')+'，請等一陣再試。',
+ gpsNone:'附近搵唔到有名路口，行近大街再試。',
+ youAtCorner:dir=>'你喺路口'+CORNER.zh[dir],
+ shareCorner:dir=>'我喺路口'+CORNER.zh[dir],
+ distLine:d=>d<5?'  就喺路口邊':'  距離路口約 '+Math.round(d)+' 米',
+ distShare:d=>d<5?'就喺路口邊':'距離路口約'+Math.round(d)+'米',
+ copyShare:'複製分享文字',copied:'已複製',copyFail:'複製唔到，請再試',waShare:'WhatsApp 分享我的位置',
+ geoUnsupported:'呢部機唔支援定位，用示範模式。',locating:'定位中…',
+ geoDenied:'定位被封鎖，冇彈出容許提示。呢個封鎖喺 Muse 嗰層，唔係 Safari 設定問題。\n1. 㩒右上角「…」→ Device permissions，直接㩒「Location　Blocked」嗰行，有 Allow／Ask 揀就揀佢\n2. 嗰行㩒唔入，就㩒 Reset permissions，再㩒「定位：我喺邊」，彈出提示時揀 Allow\nReset 完仍然 Blocked、又冇提示彈出，係 Muse 個分享框未放行定位，呢頁改唔到。GPS 喺 Muse app 入面照用得；未開到之前，呢度可以用旺角示範，工程版查詢唔受影響。',
+ geoTimeout:'定位逾時，行去空曠啲嘅地方再試，或用旺角示範。',
+ geoFail:'定位失敗，檢查定位權限，或用旺角示範。',
+ suggNone:raw=>'搵唔到「'+raw+'」嘅街道，檢查吓串法，或打全名直接搜尋。',
+ junctionShow:'顯示路口清單',junctionHide:'收起路口清單',
+ junctionChecking:name=>'查緊「'+name+'」嘅路口…',
+ junctionFail:r=>'路口清單查詢失敗'+(r?'（'+r+'）':'')+'，請等一陣再試。',retry:'再試一次',
+ junctionNone:name=>'「'+name+'」搵唔到有名交界街道，可以自己打街道二。',
+ junctionHead:(name,district,count,dir)=>name+(district?'（'+district+'）':'')+' 共 '+count+' 個路口（'+dir+'），㩒一個填入街道二',
+ dirSN:'由南至北',dirWE:'由西至東',
+ junctionListAria:name=>name+'嘅路口清單',
+ junctionPts:n=>n+' 個交界點',
+ engNeedTwo:'請入兩條唔同嘅街道名。',engChecking:'查緊路網…',
+ engFail:r=>'查詢失敗'+(r?'（'+r+'）':'')+'。地圖伺服器暫時忙，等一陣再試。',
+ engStreetNotFound:'搵唔到其中一條街嘅路段，試下全名或另一種語言。',
+ engNoJunction:'兩條街冇直接交界。',
+ engFound:n=>'搵到 '+n+' 個交界點（可能包括同一路口嘅分隔行車線）：',
+ lenKm:x=>'約 '+x+' 公里',lenM:x=>'約 '+x+' 米',
+ roadLength:(name,fmt)=>name+' 全長'+fmt,
+ shortChecking:'（短路，查緊接駁街道…）',
+ shortConnects:names=>'（短路，接駁：'+names+'）',shortRoad:'（短路）',listSep:'、',
+ lengthNote:'長度按 OpenStreetMap 已繪路段總和計算，係約數；分隔行車線可能重複計算。',
+ showLengths:'顯示馬路長度',hideLengths:'收起馬路長度',
+ candidate:(i,a,b)=>'候選 '+i+'：'+a+' × '+b,
+ copyToc:'複製 TOC 記錄'
+},
+en:{
+ sub:"Know which junction you're at and which side of it — share on WhatsApp in one tap.",
+ tabGps:'Where am I',tabEng:'Find a junction (engineering)',locate:'Locate: where am I',
+ demo:'No GPS? Try the Mong Kok demo',
+ gpsHint:'Tap the button above and allow location access.',
+ street1:'Street 1',street2:'Street 2',autoRelated:'Auto-show related',
+ phA:'Type to search, e.g. Nathan / 彌敦',
+ phB:'Type to search, e.g. Argyle / 亞皆老',
+ engSearch:'Find junction coordinates',example:'Fill example',
+ engHelp:'Type the first character or two for suggestions: Chinese or English, with all 18 districts — tap one to fill it in. Segmented roads such as Castle Peak Road and Tai Po Road list each section with its district for you to choose. Once Street 1 is chosen, tap “Junction list” to see its junctions and tap one to fill Street 2 and search; or turn on “Auto-show related” (off by default) to show the list automatically, or just type Street 2 yourself.',
+ footer:'Map data © OpenStreetMap contributors (ODbL). Coordinates are for reference only — not for setting out.',
+ myPos:'My location',nearestJunction:'Nearest junction',junctionPos:'Junction location',
+ mapNear:'Map of your area',
+ mapAriaBoth:'Map: green marker is my location, red marker is the nearest junction',mapAria:'Map',
+ gpsChecking:'Looking for junctions near you…',
+ gpsQueryFail:r=>'Map lookup failed'+(r?' ('+r+')':'')+'. Please wait a moment and try again.',
+ gpsNone:'No named junction found nearby. Move closer to a main street and try again.',
+ youAtCorner:dir=>'You are on the '+CORNER.en[dir]+' of the junction',
+ shareCorner:dir=>"I'm on the "+CORNER.en[dir]+' of the junction',
+ distLine:d=>d<5?'  Right at the junction':'  About '+Math.round(d)+' m from the junction',
+ distShare:d=>d<5?'right at the junction':'about '+Math.round(d)+' m away',
+ copyShare:'Copy share text',copied:'Copied',copyFail:'Copy failed, please try again',waShare:'WhatsApp: share my location',
+ geoUnsupported:"This device doesn't support location. Use the demo.",locating:'Locating…',
+ geoDenied:'Location is blocked and no Allow prompt appeared. The block sits in the Muse layer, not in your Safari settings.\n1. Tap “…” at the top right → Device permissions, then tap the “Location　Blocked” row itself and choose Allow/Ask if offered\n2. If that row does not open, tap Reset permissions, then tap “Locate: where am I” again and choose Allow when prompted\nIf it still shows Blocked after Reset with no prompt, the Muse share frame is not delegating location and this page cannot change that. GPS still works inside the Muse app; until then, use the Mong Kok demo here — the engineering search is unaffected.',
+ geoTimeout:'Location timed out. Move somewhere more open and try again, or use the Mong Kok demo.',
+ geoFail:'Location failed. Check location permission, or use the Mong Kok demo.',
+ suggNone:raw=>'No street found for “'+raw+'”. Check the spelling, or type the full name to search directly.',
+ junctionShow:'Junction list',junctionHide:'Hide list',
+ junctionChecking:name=>'Looking up junctions on “'+name+'”…',
+ junctionFail:r=>'Junction list lookup failed'+(r?' ('+r+')':'')+'. Please wait a moment and try again.',retry:'Try again',
+ junctionNone:name=>'No named cross streets found for “'+name+'” — you can type Street 2 yourself.',
+ junctionHead:(name,district,count,dir)=>name+(district?' ('+district+')':'')+' — '+count+' junction'+(count===1?'':'s')+' ('+dir+'), tap one to fill Street 2',
+ dirSN:'south to north',dirWE:'west to east',
+ junctionListAria:name=>'Junctions on '+name,
+ junctionPts:n=>n+' junction points',
+ engNeedTwo:'Enter two different street names.',engChecking:'Searching the road network…',
+ engFail:r=>'Lookup failed'+(r?' ('+r+')':'')+'. The map servers are busy — wait a moment and try again.',
+ engStreetNotFound:"Couldn't find segments for one of the streets. Try the full name or the other language.",
+ engNoJunction:'The two streets have no direct junction.',
+ engFound:n=>'Found '+n+' junction point'+(n===1?'':'s')+' (may include divided carriageways at the same junction):',
+ lenKm:x=>'approx. '+x+' km',lenM:x=>'approx. '+x+' m',
+ roadLength:(name,fmt)=>name+' — total length '+fmt,
+ shortChecking:' (short road, checking connecting streets…)',
+ shortConnects:names=>' (short road, connects to: '+names+')',shortRoad:' (short road)',listSep:', ',
+ lengthNote:'Lengths are approximate, summed from OpenStreetMap mapped segments; divided carriageways may be counted twice.',
+ showLengths:'Show road lengths',hideLengths:'Hide road lengths',
+ candidate:(i,a,b)=>'Candidate '+i+': '+a+' × '+b,
+ copyToc:'Copy TOC record'
+}};
+const t=(k,...a)=>{const v=STR[lang][k];return typeof v==='function'?v(...a):v;};
+const districtName=d=>!d?'':(lang==='en'?(DISTRICT_EN[d]||d):d);
+/* status lines remember their message key so a language switch re-renders
+   the current message instead of resetting it */
+const statusState={gpsStatus:{key:'gpsHint',args:[]},engStatus:{key:'engHelp',args:[]}};
+function setStatus(id,key,...args){statusState[id]={key,args};const n=$(id);n.hidden=false;n.textContent=t(key,...args);}
+function hideStatus(id){statusState[id]={hidden:true};$(id).hidden=true;}
+function refreshStatuses(){
+ for(const id of Object.keys(statusState)){
+  const st=statusState[id],n=$(id);
+  if(st.hidden)n.hidden=true;
+  else{n.hidden=false;n.textContent=t(st.key,...st.args);}
+ }
+}
+const suggRefreshers=[];
+const activeMaps=[];
+function clearMapsIn(box){
+ for(let i=activeMaps.length-1;i>=0;i--){
+  const m=activeMaps[i];let c=null;
+  try{c=m.getContainer();}catch(e){}
+  if(c&&box.contains(c)){try{m.remove();}catch(e){}activeMaps.splice(i,1);}
+ }
+}
+function applyStatic(){
+ document.documentElement.lang=lang==='en'?'en':'zh-Hant';
+ $('langZh').setAttribute('aria-pressed',String(lang==='zh'));
+ $('langEn').setAttribute('aria-pressed',String(lang==='en'));
+ $('sub').textContent=t('sub');
+ $('tabGps').textContent=t('tabGps');$('tabEng').textContent=t('tabEng');
+ $('locate').textContent=t('locate');$('demo').textContent=t('demo');
+ $('labelA').textContent=t('street1');$('labelB').textContent=t('street2');
+ $('autoLabel').textContent=t('autoRelated');
+ $('roadA').placeholder=t('phA');$('roadB').placeholder=t('phB');
+ $('engSearch').textContent=t('engSearch');$('engExample').textContent=t('example');
+ $('footer').textContent=t('footer');
+ updateJunctionControls();
+}
+function setLang(next){
+ if(next===lang)return;
+ lang=next;
+ applyStatic();refreshStatuses();
+ if(gpsState)renderGps();
+ if(engState)renderEng();
+ if(currentStreet&&(autoJunctions||manualJunctions))renderJunctionPanel();
+ for(const r of suggRefreshers)if(!r.sugg.hidden&&r.input.value.trim())r.update();
+}
+$('langZh').onclick=()=>setLang('zh');
+$('langEn').onclick=()=>setLang('en');
+
+/* tabs */
+function tab(gps){$('tabGps').setAttribute('aria-selected',gps);$('tabEng').setAttribute('aria-selected',!gps);$('paneGps').hidden=!gps;$('paneEng').hidden=gps;
+ /* a language switch re-renders results in the hidden pane, where Leaflet
+    measures 0x0 — resize once the pane is visible again */
+ setTimeout(()=>{for(const m of activeMaps)try{m.invalidateSize();}catch(e){}},60);}
+$('tabGps').onclick=()=>tab(true);$('tabEng').onclick=()=>tab(false);
+
+/* geo helpers */
+const R=6371000,rad=Math.PI/180;
+function dist(a,b,c,d){const x=(d-b)*rad*Math.cos((a+c)/2*rad),y=(c-a)*rad;return Math.hypot(x,y)*R;}
+function dirOf(jLat,jLon,uLat,uLon){return (uLat>=jLat?'N':'S')+(uLon>=jLon?'E':'W');}
+function hkGrid(lat,lon){
+ const ell=(a,inv)=>({a,e2:(2-1/inv)/inv}),wg=ell(6378137,298.257223563),hk=ell(6378388,297);
+ const phi=lat*rad,lam=lon*rad,sp=Math.sin(phi),cp=Math.cos(phi),v=wg.a/Math.sqrt(1-wg.e2*sp*sp);
+ const X=v*cp*Math.cos(lam)+162.619,Y=v*cp*Math.sin(lam)+276.959,Z=v*(1-wg.e2)*sp+161.764;
+ const sec=rad/3600,rx=.067753*sec,ry=-2.243648*sec,rz=-1.158828*sec,scale=1-1.094246e-6;
+ const x=((1+rx*rx)*X+(rz+rx*ry)*Y+(rx*rz-ry)*Z)/(scale*(1+rx*rx+ry*ry+rz*rz));
+ const y=((rx*ry-rz)*X+(1+ry*ry)*Y+(rx+ry*rz)*Z)/(scale*(1+rx*rx+ry*ry+rz*rz));
+ const z=((ry+rx*rz)*X+(ry*rz-rx)*Y+(1+rz*rz)*Z)/(scale*(1+rx*rx+ry*ry+rz*rz));
+ const r=Math.hypot(x,y),g=Math.atan2(y,x);let f=Math.atan2(z,r*(1-hk.e2));
+ for(let i=0;i<8;i++)f=Math.atan2(z+hk.e2*hk.a*Math.sin(f)/Math.sqrt(1-hk.e2*Math.sin(f)**2),r);
+ const e=hk.e2,q=e/(1-e),t=Math.tan(f)**2,c=q*Math.cos(f)**2,d=(g-114.178555555556*rad)*Math.cos(f),n=hk.a/Math.sqrt(1-e*Math.sin(f)**2);
+ const m=p=>hk.a*((1-e/4-3*e**2/64-5*e**3/256)*p-(3*e/8+3*e**2/32+45*e**3/1024)*Math.sin(2*p)+(15*e**2/256+45*e**3/1024)*Math.sin(4*p)-35*e**3/3072*Math.sin(6*p));
+ return {e:836694.05+n*(d+(1-t+c)*d**3/6+(5-18*t+t*t+72*c-58*q)*d**5/120),n:819069.8+m(f)-m(22.3121333333333*rad)+n*Math.tan(f)*(d*d/2+(5-t+9*c+4*c*c)*d**4/24+(61-58*t+t*t+600*c-330*q)*d**6/720)};
+}
+
+/* overpass */
+const classRe='^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|pedestrian)$';
+const engClassRe='^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|pedestrian|footway|path)$';
+/* Robust Overpass access. Diagnosed 2027-01-01 from Sam's Safari failure
+   （彌敦道 × 亞皆老街 → 查詢失敗）: overpass-api.de now answers HTTP 406 to
+   browser User-Agents (a page cannot override that header), while the two
+   old fallbacks were returning 504 (kumi, overloaded) and 429
+   (private.coffee, rate-limited) — so every endpoint failed. Hence: more
+   public endpoints, a POST then GET attempt where POST looks blocked, a
+   second round after backoff for transient 429/504/timeout/network
+   failures, a longer per-attempt timeout, and the per-endpoint reasons
+   carried on the thrown error so the UI can say exactly what failed.
+   A 200 carrying a runtime-error remark (partial data) also counts as a
+   failure and falls through to the next endpoint. */
+const OVERPASS_ENDPOINTS=[
+ 'https://overpass-api.de/api/interpreter',
+ 'https://overpass.private.coffee/api/interpreter',
+ 'https://overpass.kumi.systems/api/interpreter',
+ 'https://overpass.nchc.org.tw/api/interpreter',
+ 'https://overpass-api.openstreetmap.fr/api/interpreter'];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function overpassAttempt(url,q,method){
+ const stop=new AbortController();const timer=setTimeout(()=>stop.abort(),40000);
+ try{
+  const opts={method,signal:stop.signal};
+  let target=url;
+  if(method==='POST')opts.body=new URLSearchParams({data:q});
+  else target=url+'?data='+encodeURIComponent(q);
+  const r=await fetch(target,opts);
+  if(!r.ok){const e=Error('HTTP '+r.status);e.httpStatus=r.status;throw e;}
+  const data=await r.json();
+  if(data&&data.remark&&/error|timed out/i.test(data.remark))
+   throw Error('server timeout');
+  return data;
+ }catch(e){
+  if(e&&e.name==='AbortError')throw Error('timeout');
+  if(e instanceof TypeError)throw Error('network');
+  throw e;
+ }finally{clearTimeout(timer);}
+}
+async function overpass(q){
+ const reasons=new Map();let transient=false;
+ for(let round=0;round<2;round++){
+  if(round)await sleep(3000);
+  for(const url of OVERPASS_ENDPOINTS){
+   const host=new URL(url).hostname;
+   try{return await overpassAttempt(url,q,'POST');}
+   catch(e){
+    reasons.set(host,e.message);
+    if(e.httpStatus===429||e.httpStatus>=500||e.message==='timeout'||
+       e.message==='network'||e.message==='server timeout')transient=true;
+    /* POST refused outright (blocked method / CORS preflight): a plain
+       GET sometimes gets through where POST does not */
+    if((e.message==='network'||[400,403,405,406].includes(e.httpStatus))&&
+       q.length<6000){
+     try{return await overpassAttempt(url,q,'GET');}
+     catch(e2){reasons.set(host,e2.message);}
+    }
+    if(e.httpStatus===429)await sleep(1500);
+   }
+  }
+  if(!transient)break;
+ }
+ const err=Error('Overpass unavailable');
+ err.reasons=[...reasons].map(([host,code])=>host+': '+code).join('; ');
+ throw err;
+}
+const failReason=e=>(e&&e.reasons)?e.reasons:'';
+const SIMP2TRAD={'凤':'鳳','径':'徑','励':'勵','边':'邊','区':'區','桥':'橋'};
+const canonName=x=>x?x.replace(/Pinapple/g,'Pineapple').replace(/[凤径励边区桥]/g,c=>SIMP2TRAD[c]):x;
+const wayName=w=>{const t=w.tags||{};const en=canonName(t['name:en']),zh=canonName(t['name:zh']||t['name:zh-Hant']);return{en,zh,display:zh||en||canonName(t.name)||'',key:(en||zh||t.name||'').toLowerCase()};};
+
+/* GPS mode */
+let myPos=null;
+function appendMap(box,lat,lon,junction){
+ /* GPS result: BOTH pins at once — green = my position, red = nearest
+    junction — so the relationship is visible at a glance. Single-point
+    uses (no junction found / engineering candidate) show one pin:
+    green for my position, red when the point IS a junction. */
+ const singleRed=!junction&&box.classList.contains('cand');
+ if(typeof L==='undefined'){ /* CDN blocked: old OSM embed still shows the area */
+  const f=el('iframe');f.title=t('mapNear');
+  const lats=junction?[lat,junction.lat]:[lat],lons=junction?[lon,junction.lon]:[lon];
+  const cLat=(Math.min(...lats)+Math.max(...lats))/2,cLon=(Math.min(...lons)+Math.max(...lons))/2;
+  const latSpan=Math.max(.0022,Math.max(...lats)-Math.min(...lats)+.0014);
+  const lonSpan=Math.max(.0032,Math.max(...lons)-Math.min(...lons)+.002);
+  const bbox=[cLon-lonSpan/2,cLat-latSpan/2,cLon+lonSpan/2,cLat+latSpan/2].join(',');
+  f.src='https://www.openstreetmap.org/export/embed.html?'+new URLSearchParams({bbox,layer:'mapnik',marker:lat+','+lon});
+  box.append(f);
+ }else{
+  const div=el('div',null,'map');div.setAttribute('role','img');
+  div.setAttribute('aria-label',junction?t('mapAriaBoth'):t('mapAria'));
+  box.append(div);
+  const map=L.map(div,{scrollWheelZoom:false});activeMaps.push(map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+   {maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+  const pin=color=>L.divIcon({className:'pinwrap',html:'<div class="pin '+color+'"></div>',
+   iconSize:[28,28],iconAnchor:[14,26]});
+  const addPin=(la,lo,color,label)=>{
+   const m=L.marker([la,lo],{icon:pin(color),title:label}).addTo(map);
+   if(label)m.bindTooltip(label,{permanent:true,direction:'top',offset:[0,-28],className:'maplabel'});
+   return m;
+  };
+  if(junction){
+   addPin(lat,lon,'green',t('myPos'));
+   addPin(junction.lat,junction.lon,'red',t('nearestJunction'));
+   map.fitBounds([[lat,lon],[junction.lat,junction.lon]],{padding:[42,42],maxZoom:17});
+  }else{
+   addPin(lat,lon,singleRed?'red':'green',t(singleRed?'junctionPos':'myPos'));
+   map.setView([lat,lon],16);
+  }
+  setTimeout(()=>map.invalidateSize(),60);
+ }
+ if(junction&&typeof L!=='undefined'){
+  const legend=el('div',null,'legend');
+  const item=(color,text)=>{const sp=el('span');sp.append(el('span',null,'dot '+color),document.createTextNode(text));return sp;};
+  legend.append(item('green',t('myPos')),item('red',t('nearestJunction')));
+  box.append(legend);
+ }
+}
+let gpsState=null,gpsSeq=0;
+async function findNearest(lat,lon){
+ const seq=++gpsSeq;
+ const box=$('gpsResults');clearMapsIn(box);box.replaceChildren();gpsState=null;
+ setStatus('gpsStatus','gpsChecking');
+ const q=`[out:json][timeout:25];way(around:350,${lat},${lon})["highway"~"${classRe}"]["name"];out body geom;`;
+ let data;
+ try{data=await overpass(q);}
+ catch(e){if(seq!==gpsSeq)return;gpsState={type:'mapOnly',lat,lon};setStatus('gpsStatus','gpsQueryFail',failReason(e));renderGps();return;}
+ if(seq!==gpsSeq)return;
+ const ways=data.elements.filter(w=>w.type==='way'&&w.nodes&&w.geometry&&w.nodes.length===w.geometry.length);
+ const nodeMap=new Map();
+ for(const w of ways){const nm=wayName(w);if(!nm.key)continue;
+  w.nodes.forEach((id,i)=>{const g=w.geometry[i];if(!g)return;
+   const rec=nodeMap.get(id)||{id,lat:g.lat,lon:g.lon,names:new Map()};
+   rec.names.set(nm.key,nm);nodeMap.set(id,rec);});}
+ const junction=[...nodeMap.values()].filter(j=>j.names.size>=2)
+  .map(j=>({...j,d:dist(lat,lon,j.lat,j.lon)}))
+  .sort((a,b)=>a.d-b.d)[0];
+ if(!junction){gpsState={type:'mapOnly',lat,lon};setStatus('gpsStatus','gpsNone');renderGps();return;}
+ hideStatus('gpsStatus');
+ gpsState={type:'found',lat,lon,junction:{lat:junction.lat,lon:junction.lon,d:junction.d,
+  names:[...junction.names.values()].map(n=>({zh:n.zh||'',en:n.en||'',display:n.display}))}};
+ renderGps();
+}
+function renderGps(){
+ const box=$('gpsResults');clearMapsIn(box);box.replaceChildren();
+ if(!gpsState)return;
+ const lat=gpsState.lat,lon=gpsState.lon;
+ if(gpsState.type==='mapOnly'){appendMap(box,lat,lon);return;}
+ const junction=gpsState.junction;
+ const zhNames=junction.names.map(n=>n.zh||n.display).join(' × ');
+ const enNames=junction.names.map(n=>n.en||'').filter(Boolean).join(' × ');
+ const dir=dirOf(junction.lat,junction.lon,lat,lon);
+ const primary=lang==='en'?(enNames||zhNames):zhNames;
+ const secondary=lang==='en'?zhNames:enNames;
+ const place=el('div',null,'place');
+ place.append(el('div',primary,'big'));
+ if(secondary&&secondary!==primary)place.append(el('p',secondary,'meta'));
+ const p=el('p');
+ p.append(el('span',t('youAtCorner',dir),'corner'),
+  document.createTextNode(t('distLine',junction.d)));
+ place.append(p);box.append(place);
+ appendMap(box,lat,lon,junction);
+ const myLink='https://www.google.com/maps/search/?api=1&query='+lat+','+lon;
+ const junctionLink='https://www.google.com/maps/search/?api=1&query='+junction.lat+','+junction.lon;
+ /* Recipient must tell the two pins apart: first link is the sender's
+    actual GPS position, second is only the nearest junction as reference.
+    The share text follows the sender's chosen language. */
+ const shareText=lang==='en'
+  ?"I'm here (my location): "+myLink
+   +'\nNearest junction: '+(enNames||zhNames)+(enNames&&zhNames&&enNames!==zhNames?' '+zhNames:'')
+   +'\n'+t('shareCorner',dir)+', '+t('distShare',junction.d)
+   +'\nJunction location (reference): '+junctionLink
+  :'我而家喺呢度（我的位置）：'+myLink
+   +'\n最近路口：'+zhNames+(enNames&&enNames!==zhNames?' '+enNames:'')
+   +'\n'+t('shareCorner',dir)+'，'+t('distShare',junction.d)
+   +'\n路口位置（參考）：'+junctionLink;
+ /* Paired rows mirroring the map pins: left = my position (green dot),
+    right = junction (red dot), same order for Google and Apple. */
+ const copyBtn=el('button',t('copyShare'),'ghost');copyBtn.type='button';
+ copyBtn.onclick=async()=>{try{await navigator.clipboard.writeText(shareText);copyBtn.textContent=t('copied');}catch{copyBtn.textContent=t('copyFail');}};
+ const shareRow=el('div',null,'shareRow');
+ shareRow.append(link(t('waShare'),'https://wa.me/?text='+encodeURIComponent(shareText)),copyBtn);
+ const pairRow=(service,myHref,junctionHref)=>{
+  const row=el('div',null,'pairRow');
+  row.append(dotLink(service,t('myPos'),myHref,'green'),
+   dotLink(service,t('junctionPos'),junctionHref,'red'));
+  return row;
+ };
+ box.append(shareRow,
+  pairRow('Google Maps',myLink,junctionLink),
+  pairRow('Apple Maps','https://maps.apple.com/?q='+lat+','+lon,
+   'https://maps.apple.com/?q='+junction.lat+','+junction.lon));
+}
+/* This page requires the geolocation device permission. It is requested
+   only here, directly inside the tap handler, so the host/browser can show
+   its Allow prompt; nothing asks for location on page load. If the host
+   frame does not delegate geolocation, the call fails at once with
+   PERMISSION_DENIED and no prompt — the geoDenied message then walks the
+   visitor through resetting the remembered device permission. */
+$('locate').onclick=()=>{
+ if(!navigator.geolocation){setStatus('gpsStatus','geoUnsupported');return;}
+ $('locate').disabled=true;setStatus('gpsStatus','locating');
+ navigator.geolocation.getCurrentPosition(
+  p=>{$('locate').disabled=false;myPos=p.coords;findNearest(p.coords.latitude,p.coords.longitude);},
+  e=>{$('locate').disabled=false;setStatus('gpsStatus',e.code===1?'geoDenied':e.code===3?'geoTimeout':'geoFail');},
+  {enableHighAccuracy:true,timeout:15000,maximumAge:0});
+};
+$('demo').onclick=()=>findNearest(22.31930,114.16940);
+
+/* Engineering mode + autocomplete */
+/* autocomplete-logic:start */
+/* Autocomplete runs entirely on an embedded index of every named Hong Kong
+   street in OpenStreetMap (generated 2027-01-01 from Overpass, one row per
+   street per district: Chinese name, English name, one of the 18 districts).
+   Filtering is local on each keystroke — instant from the first character,
+   no live lookup to fail. Line format: 中文名|English name|district letter
+   (a-r in DISTRICTS order)|OSM way count (ranking weight, blank = 1).
+   Same-name roads in different districts （教育路 元朗區/離島區） are separate
+   rows; segmented roads （青山公路－元朗段 etc.) carry their segment district. */
+const DISTRICTS=['中西區','灣仔區','東區','南區','油尖旺區','深水埗區','九龍城區','黃大仙區','觀塘區','荃灣區','屯門區','元朗區','北區','大埔區','西貢區','沙田區','葵青區','離島區'];
+const STREET_INDEX=`|Accessible Ramp|a|
+|Altus Link|b|
+|Back Drive|g|
+|Back alley|a|
+|Beach Promenade|r|2
+|Bliss Link|b|
+|Bridge 22|a|
+|Bridge 23|a|
+|Bridge 24|a|
+|Central Road East|k|
+|Central Road West|k|
+|Cheung Tung Road Access Road|r|
+|Chi Cheong Road|m|3
+|Chi Sum Road|m|2
+|Chung Shun Lane|n|2
+|Club Street|l|
+|Coal Plant Road|k|
+|Coastal Village Path|d|7
+|Colmo Link|b|
+|Cowell Close|l|
+|DBS Drive|g|
+|Dolphin Walk|k|3
+|Flower Street|r|2
+|Fuk Tsun Street|e|
+|Glory Avenue|g|3
+|Greeb Hill Road|d|
+|Green Link|d|4
+|Greens Path|r|
+|Harbour One Back Alley|a|
+|Hillside Road|c|
+|Hing Wan Street|b|2
+|Hoi Pou Street|l|
+|Hong Hay Villa Drive|o|
+|Hong Kong Sea Kayak Club path|d|
+|Infidelity Path|o|
+|Jetty Road|k|
+|Jungle Trail|g|
+|Kadoorie Close|l|
+|Kat Hing Street|r|
+|Kat On Street|b|5
+|Kau Tung Street|l|
+|Kennedy Street|b|5
+|Kwong Fuk Road|n|3
+|LG Bypass|n|2
+|Landslide bypass|p|
+|Ma On Shan Family Walk|p|4
+|Mang Kung Uk Road|o|
+|Mau Ping Ancient Trail|p|4
+|Mount Parker Contour Trail|c|
+|Nam Cha Trail|r|
+|Northern Road East|k|
+|Oil Tank Road East|k|
+|Oil Tank Road West|k|
+|Old Nam Shan Path|r|3
+|Pak Tam Chung Family Walk|o|2
+|Pak Tin Mun Cliffside Trail|r|
+|Pan Chung Road|n|
+|Pat Sin Leng Nature Trail|m|
+|Path to Tung Ah Pui Tseun|d|
+|Police Station Path|r|
+|Power Station Road|r|2
+|Precipitator Road East|k|
+|Pui O Road|r|
+|Rachel Road|r|
+|Reservior Path|r|2
+|Reservoir Path|r|3
+|Road 'I'|o|
+|Road L54|l|2
+|Road: impassable|r|
+|Robin's Nest Jeep Track|m|
+|School Steps|r|
+|Sea Bank Road East|k|
+|Sea Bank Road West|k|
+|Shan Pin Street|l|
+|Shan Tung Street|l|
+|Shek Kai Lane|b|
+|Shek Po East Road|l|3
+|Sheraton Hong Kong pickup/drop-off lane|e|
+|Snake Trail|r|3
+|Stubbs Road|b|
+|Tai Po Kau Forest Walks (Brown Walk)|n|
+|Tai Po Kau Forest Walks (Yellow/Brown Walk)|n|3
+|Ten Thousand Buddhas Monastery Access Path|p|7
+|Tseng Hau Street|l|
+|Wai Tsai Fifth Street|r|
+|Wai Tsai Fourth Street|r|
+|Wai Tsai Third Street|r|
+|Wilson Trail Sention 10|m|
+|Wong Chuk Shan Ancient Trail|p|2
+|Yau San Road|l|
+|Yue Wan Footpath|c|
+|Zebra crossing between Po Yap Road|o|
+|car park road|d|
+|carpark road|d|
+|exercise trail|p|
+13/31廣場|Plaza 13/31|g|
+1號迴旋處|Roundabout No.1|q|5
+2號迴旋處|Roundabout No.2|q|
+39區路|Area 39 Drive|n|6
+3號迴旋處|Roundabout No.3|q|3
+4號迴旋處|Roundabout No.4|q|5
+5號橋|Bridge No.5|m|
+5號迴旋處|Roundabout No.5|q|6
+6號迴旋處|Roundabout No.6|q|4
+7號迴旋處|Roundabout No.7A|f|2
+8號迴旋處|Roundabout No.8|f|
+B段第一街|Section B, 1st Street|l|
+B段第七街|Section B, 7th Street|l|
+B段第三街|Section B, 3rd Street|l|
+B段第二街|Section B, 2nd Street|l|
+B段第五街|Section B, 5th Street|l|
+B段第六街|Section B, 6th Street|l|
+B段第四街|Section B, 4th Street|l|
+C段第一街|Section C, 1st Street|l|
+C段第七街|Section C, 7th Street|l|
+C段第三街|Section C, 3rd Street|l|
+C段第九街|Secton C, 9th Street|l|
+C段第二街|Section C, 2nd Street|l|
+C段第五街|Section C, 5th Street|l|
+C段第八街|Section C, 8th Street|l|
+C段第六街|Section C, 6th Street|l|
+C段第四街|Section C, 4th Street|l|
+D段第一街|Section D, 1st Street|l|
+D段第三街|Section D, 3rd Street|l|
+D段第二街|Section D, 2nd Street|l|
+D段第四街|Section D, 4th Street|l|
+E段第一街|Section E, 1st Street|l|
+E段第三街|Section E, 3rd Street|l|
+E段第二街|Section E, 2nd Street|l|
+E段第四街|Section E, 4th Street|l|
+F段第一街|Section F, 1st Street|l|
+F段第七街|Section F, 7th Street|l|
+F段第三街|Section F, 3rd Street|l|
+F段第九街|Section F, 9th Street|l|
+F段第二街|Section F, 2nd Street|l|
+F段第五街|Section F, 5th Street|l|
+F段第八街|Section F, 8th Street|l|
+F段第六街|Section F, 6th Street|l|
+F段第十街|Section F, 10th Street|l|
+F段第四街|Section F, 4th Street|l|2
+G段第一街|Section G, 1st Street|l|
+G段第二街|Section G, 2nd Street|l|
+H段第一街|Section H, 1st Street|l|
+H段第三街|Section H, 3rd Street|l|
+H段第二街|Section H, 2nd Street|l|
+I段第一街|Section I, 1st Street|l|
+I段第三街|Section I, 3rd Street|l|
+I段第二街|Section I, 2nd Street|l|
+I段第五街|Section I, 5th Street|l|
+I段第四街|Section I, 4th Street|l|
+J段第一街|Section J, 1st Street|l|
+J段第三街|Section J, 3rd Street|l|
+J段第二街|Section J, 2nd Street|l|
+J段第五街|Section J, 5th Street|l|
+J段第四街|Section J, 4th Street|l|2
+K段第一街|Section K, 1st Street|l|
+K段第三街|Section K, 3rd Street|l|
+K段第二街|Section K, 2nd Street|l|
+K段第五街|Section K, 5th Street|l|
+K段第四街|Section K, 4th Street|l|
+L段第一街|Section L, 1st Street|l|
+L段第三街|Section L, 3rd Street|l|
+L段第二街|Section L, 2nd Street|l|
+L段第五街|Section L, 5th Street|l|
+L段第四街|Section L, 4th Street|l|
+M段第一街|Section M, 1st Street|l|
+M段第三街|Section M, 3rd Street|l|
+M段第二街|Section M, 2nd Street|l|
+M段第五街|Section M, 5th Street|l|
+M段第六街|Section M, 6th Street|l|
+M段第四街|Section M, 4th Street|l|
+S5通道|S5 Access Road|l|8
+㘭背灣街|Au Pui Wan Street|p|10
+一樹坡橫山徑||r|
+一樹坡脊||r|
+一線沖溝脊||k|
+一號橋|No. 1 Bridge|p|
+一鳴路|Yat Ming Road|m|8
+丁貴坊街|Ting Kwai Fong Street|r|
+丁香徑|Lilac Path|l|
+丁香街|Lilac Street|f|3
+七姊妹道|Tsat Tsz Mui Road|c|9
+七寶街|Tsat Po Street|h|5
+七弦琴右脊||p|6
+七弦琴左徑||p|3
+七星徑||l|
+七色海岸|Seven Coloured Coast|r|
+三叉徑||p|
+三和路|Sam Wo Road|n|2
+三多里|Sam To Lane|a|2
+三家里|Sam Ka Lane|a|2
+三板街|Sam Pan Street|b|3
+三棟屋路|Sam Tung Uk Road|j|6
+三椏碼頭|Sam Ah Public Pier|m|
+三渡橋||n|
+三祝街|Sam Chuk Street|h|5
+三美右脊||k|
+三美脊||k|2
+三聖街|Sam Shing Street|k|5
+三角石脊||r|
+三角街|Triangle Street|b|3
+三門仔路|Sam Mun Tsai Road|n|15
+三門山北脊||m|
+三陂坊|Sam Pei Square|j|2
+上亞厘畢道|Upper Albert Road|a|38
+上元街|Sheung Yuen Street|h|5
+上圍里|Sheung Wai Lane|o|
+上水東慶路|Sheung Shui Tung Hing Road|m|
+上海街|Shanghai Street|e|33
+上禾輋路|Sheung Wo Che Road|p|3
+上窰郊遊徑|Sheung Yiu Country Trail|o|
+上羅禮信道|Upper Rolison Road|b|
+上花山引水道|Sheung Fa Shan Catchwater|j|7
+上葵涌村路|Sheung Kwai Chung Tsuen Road|j|
+上角山路|Sheung Kok Shan Road|j|
+上角街|Sheung Kok Street|q|7
+上鄉道|Sheung Heung Road|g|6
+上高灘街|Sheung Ko Tan Street|q|
+下亞厘畢道|Lower Albert Road|a|11
+下城門道|Lower Shing Mun Road|p|11
+下新圍路|Ha San Wai Road|l|
+下洋新村路|Ha Yeung San Tsuen Road|o|
+下洋路|Ha Yeung Road|o|
+下灣村東路|Ha Wan Tsuen East Road|l|3
+下灣村路|Ha Wan Tsuen Road|l|2
+下竹園路|Ha Chuk Yuen Road|l|
+下羅禮信道|Lower Rolison Road|b|
+下鄉道|Ha Heung Road|g|3
+下高灘街|Ha Ko Tan Street|q|2
+不確認路況的路段||n|
+世歌路|Sai Kwo Road|l|4
+世運道|Olympic Avenue|g|25
+丙岡路|Ping Kong Road|m|
+中九龍繞道|Central Kowloon Bypass|g|32
+中九龍繞道|Central Kowloon Bypass|e|22
+中九龍繞道|Central Kowloon Bypass|i|7
+中匯街|Chung Wui Street|e|2
+中央道|Central Avenue|p|6
+中學路|Chung Hok Road|r|
+中尉石室徑||p|
+中山廣場|Sun Yat-sen Place|a|
+中峽道|Middle Gap Road|b|4
+中心村第一巷|Chung Sum Tsuen Lane Number One|m|
+中心村第七巷|Chung Sum Tsuen Lane Number Seven|m|2
+中心村第三巷|Chung Sum Tsuen Lane Number Three|m|
+中心村第五巷|Chung Sum Tsuen Lane Number Five|m|
+中心村第八巷|Chung Sum Tsuen Lane Number Eight|m|
+中心村第六巷|Chung Sum Tsuen Lane Number Six|m|
+中心村第四巷|Chung Sum Tsuen Lane Number Four|m|
+中心里|Chung Sum Lane|r|
+中景道|Chung King Road|a|
+中港道|Chung Kong Road|a|9
+中狗牙嶺|Middle Kau Nga Ling|r|
+中環及灣仔繞道|Central–Wan Chai Bypass|c|2
+中環灣仔繞道|Central Wan Chai Bypass|a|28
+中環灣仔繞道|Central Wan Chai Bypass|c|18
+中環至半山自動扶手電梯系統|Central-Mid-Levels Escalator System|a|32
+中翔路|Chung Cheung Road|r|17
+中興後街|Chung Hing Back Street|r|
+中興新街|Chung Hing San Street|r|2
+中興海傍街|Chung Hing Praya Street|r|
+中興街|Chung Hing Street|r|3
+中路|Central Road|l|
+中間路|Middle Road|r|
+中間道|Central Road|k|
+中間道|Middle Road|e|15
+丹拿道|Tanner Road|c|3
+丹桂村路|Tan Kwai Tsuen Road|l|5
+丹桂村里|Tan Kwai Tsuen Lane|l|
+丹桂路|Osmanthus Road|f|
+丹荔街|Tan Lai Street|f|3
+主橋路|Bridge Road|r|
+主路|Main Road|l|7
+乙明邨街|Jat Min Chuen Street|p|4
+九如坊|Kau U Fong|a|
+九如坊北|Kau U Fong North|a|
+九如坊西|Kau U Fong West|a|2
+九桔脊||n|
+九江街|Kiu Kiang Street|f|10
+九管右脊||k|
+九肚山路|Kau To Shan Road|p|11
+九肚徑|Kau To Path|p|
+九逕山天梯||k|2
+九青中脊||k|
+九青右脊(容龍脊)||k|
+九青左脊||k|2
+九龍公園徑|Kowloon Park Drive|e|20
+九龍坑行車天橋|Kau Lung Hang Vehicular Bridge|n|5
+九龍城天橋|Kowloon City flyover|g|43
+九龍城迴旋處|Kowloon City Roundabout|g|11
+九龍城道|Kowloon City Road|g|17
+九龍接收水塘緩跑徑|Kowloon Reception Reservoir Jogging Trail|p|8
+九龍道|Kowloon Road|f|
+乳酸里|Yu Suen Lane|i|
+乾秀里|Kin Sau Lane|a|
+乾隆古道||p|
+二號橋|No. 2 Bridge|p|4
+二陂圳路|Yi Pei Chun Road|j|3
+二陂坊|Yi Pei Square|j|2
+五和路|Ng Wo Road|l|
+五柳路|Ng Lau Road|k|14
+五桂坊|Ng Kwai Fong|a|
+五洲南路|Ng Chow South Road|m|2
+五洲路|Ng Chow Road|m|6
+五福里|Ng Fuk Lane|a|
+五芳街|Ng Fong Street|h|4
+井財街|Tseng Choi Street|k|2
+井頭脊||n|
+些利街|Shelley Street|a|9
+亞公灣路|Ah Kung Wan Road|o|
+亞公角山路|A Kung Kok Shan Road|p|18
+亞公角街|A Kung Kok Street|p|24
+亞厘架巷|Algar Court|a|
+亞厘畢徑|Albert Path|a|3
+亞士厘道|Ashley Road|e|4
+亞畢諾道|Arbuthnot Road|a|14
+亞皆老街|Argyle Street|g|99
+亞皆老街天橋|Argyle Street flyover|g|2
+交加街|Cross Street|b|10
+交加里|Cross Lane|b|4
+交叉石脊||p|2
+亦園路|Yick Yuen Road|k|8
+亨美街|Hang Mei Street|q|
+享和街|Heung Wo Street|j|
+享成街|Heung Shing Street|j|3
+京士柏山道|King's Park Hill Road|e|2
+京士柏道|King's Park Road|e|3
+京士頓街|Kingston Street|b|6
+京華道|King Wah Road|c|
+京街|King Street|b|3
+亭橋||h|
+人和里|Yan Wo Lane|n|
+仁勇街|Yan Yung Street|g|
+仁壽橋|Yan Shau Kiu|n|
+仁壽里|Yan Shau Lane|a|
+仁宇圍|Yan Yue Wai|i|6
+仁德里|Yan Tak Lane|b|
+仁愛堂街|Yan Oi Tong Circuit|k|2
+仁愛街|Yan Oi Street|h|2
+仁政街|Yan Ching Street|k|22
+仁樂坊|Yan Lok Square|l|2
+仁濟街|Yan Chai Street|j|4
+仁義路|Yan Yee Road|o|5
+仁興街|Yan Hing Street|n|
+仁芳街|Yan Fong Street|q|
+仁風街|Yan Fung Street|g|2
+仙人騎象脊||k|
+仙姑脊||n|
+仟步天梯||q|2
+以馬忤斯路|Emmaus Road|m|
+仲賢路|Lee Chung Yin Road|a|28
+企壁山古道|Kei Pik Shan Ancient Road|o|2
+企嶺下樹木研習徑|Kei Ling Ha Tree Walk|n|
+企斜排徑||m|
+伊利沙伯醫院徑|Queen Elizabeth Hospital Path|e|3
+伊利沙伯醫院路|Queen Elizabeth Hospital Road|e|7
+伊利近街|Elgin Street|a|12
+伊榮街|Irving Street|b|2
+伊沙里|Ezra's Lane|a|
+伯恩大道|Bern Avenue|m|
+伯爵街|Earl Street|g|
+佇人左脊||h|
+佇人脊||h|
+佇鷹脊|Eagle Ridge|h|
+佇鷹脊 (上段)|Eagle Ridge (Upper)|h|
+低埔脊||r|
+佐敦谷北道|Jordan Valley North Road|i|9
+佐敦道|Jordan Road|e|99
+佐敦里|Jordan Path|e|2
+何家園行人天橋|Ho Ka Yuen Footbridge|m|2
+何惠卿河堤路|Ho Wai Hing Promenade|o|
+何文田山道|Ho Man Tin Hill Road|g|5
+何文田街|Ho Man Tin Street|g|3
+何東橋|Ho Tung Bridge|m|
+何東道|Ho Tung Road|g|4
+何耀光郭佩珍伉儷廣場|Ho Iu Kwong & Kwok Pui Chun Square|e|
+何郭里|Ho Kwok Lane|a|
+佛光街|Fat Kwong Street|g|46
+佛光街天橋|Fat Kwong Street Flyover|g|21
+佛洛斯大道|Firenze Viale|l|
+作壆坑路|Tsok Pok Hang Road|p|
+佳廉道|Kai Lim Road|i|10
+佳景路|Kai King Road|o|12
+佳美道|Carmel Road|d|6
+來龍山||l|
+依利愛道|Elliot Crescent|a|2
+依榮徑|Ewin Way|b|
+侯王橋|Hau Wong Bridge|r|
+侯王道|Hau Wong Road|g|3
+便母橋|Pin Mo Kiu|l|2
+俊東街|Chun Tung Street|r|3
+俊榮里|Tsun Wing Lane|a|
+俊賢坊|Chun Yin Square|l|4
+保仕徑|Process Way|b|
+保健路|Clinic Road|p|3
+保健路|Po Kin Road|m|17
+保安道|Po On Road|f|9
+保平路|Po Ping Road|m|4
+保德街|Po Tuck Street|a|2
+保榮路|Po Wing Road|m|4
+保泰街|Po Tai Street|p|6
+保輝徑|Po Fai Path|l|
+信德街|Shelter Street|b|4
+信用街|Shun Yung Street|g|5
+信義街|Shun Yee Street|e|
+信芳街|Shun Fong Street|q|2
+修女石室脊||k|
+修打蘭街|Sutherland Street|a|10
+倒靴脊||h|
+倚天脊|Heavenly Ridge|h|3
+倫敦里|London Lane|d|
+偉倫街|Wai Lun Street|f|6
+偉明街|Wai Ming Street|m|4
+偉景街|Wai King Street|g|6
+偉晴街|Wai Ching Street|e|2
+偉智街|Wai Chi Street|f|7
+偉智里|Wai Chi Lane|f|5
+偉業街|Wai Yip Street|i|99
+偉業街天橋|Wai Yip Street flyover|i|6
+偉樂街|Wai Lok Street|i|4
+偉發道|Wai Fat Road|i|26
+偉順路|Wiltshire Road|l|
+偏離，上山咀||r|
+偏離，密林||r|
+偏離，斜坡||r|
+偏離，落山谷||r|2
+停車場路|Car Park Road|r|
+健全街|Kin Chuen Street|q|7
+健康中街|Healthy Street Central|c|3
+健康東街|Healthy Street East|c|11
+健康街|Kin Hong Street|q|
+健康西街|Healthy Street West|c|8
+健東路|Kin Tung Road|r|12
+傅屋路|Fu Uk Road|j|5
+僑景街|Kiu King Street|r|
+僑福道|Guildford Road|a|2
+僑興路|Kiu Hing Road|l|16
+僑蔭街|Kiu Yam Street|f|
+儒林臺|U Lam Terrace|a|2
+優景里|Yau King Lane|n|4
+元勝里|Un Shing Lane|a|
+元墩下坑右脊||n|
+元墩下坑左脊||n|
+元大路|Yuen Tai Road|l|3
+元安里西|Un On Lane West|a|
+元州街|Un Chau Street|f|20
+元慶里|Yuen Hing Lane|c|
+元政路|Yuen Ching Road|l|
+元朗公路|Yuen Long Highway|l|99
+元朗公路|Yuen Long Highway|k|36
+元朗安寧路|Yuen Long On Ning Road|l|12
+元朗安樂路|Yuen Long On Lok Road|l|33
+元朗安興街|Yuen Long On Hing Street|l|
+元朗康樂路|Yuen Long Hong Lok Road|l|5
+元朗新街|Yuen Long New Street|l|
+元朗東堤街|Yuen Long Tung Tai Street|l|2
+元朗東成里路|Yuen Long Tung Shing Lei Road|l|
+元朗泰祥街|Yuen Long Tai Cheung Street|l|5
+元朗泰衡街|Yuen Long Tai Hang Street|l|
+元朗炮仗坊|Yuen Long Pau Cheung Square|l|8
+元朗舊墟路|Yuen Long Kau Hui Road|l|8
+元朗體育路|Yuen Long Tai Yuk Road|l|47
+元洲仔里|Island House Lane|n|4
+元發徑|Yuen Fat Path|l|2
+元福里|Un Fuk Lane|a|2
+元荃古道|Yuen Tsuen Ancient Trail|l|2
+元荃古道|Yuen Tsuen Ancient Trail|k|10
+元龍街|Yuen Lung Street|l|5
+兆和街|Shiu Wo Street|j|5
+兆康路|Siu Hong Road|k|6
+兆業街|Siu Yip Street|i|7
+兆祥坊|Siu Cheung Fong|a|
+兆禧桥|Siu Hei Bridge|k|2
+兆禧橋|Siu Hei Bridge|k|4
+兆興里|Siu Hing Lane|k|2
+兆麟街|Siu Lun Street|k|5
+光昌街|Kwong Cheung Street|f|
+光明三巷|Kwong Ming Lane 3|g|2
+光明二巷|Kwong Ming Lane 2|g|5
+光明巷|Kwong Ming Lane|g|
+光明街|Kwong Ming Street|b|3
+光景臺|Prospect Place|a|3
+光漢臺|Kwong Hon Terrace|a|
+光輝圍|Kwong Fai Circuit|q|2
+光輝里|Kwong Fai Lane|q|2
+克街|Heard Street|b|6
+克頓道|Hatton Road|a|4
+兒童研習徑||d|
+入水口路|Intake Road|r|
+全安路|Chuen On Road|n|10
+兩塊田上路|Leung Fai Tin Upper Road|o|
+兩塊田下路|Leung Fai Tin Lower Road|o|
+八仙嶺自然教育徑|Pat Sin Leng Nature Trail|m|3
+八仙嶺自然教育徑|Pat Sin Leng Nature Trail|n|5
+八仙徑||h|2
+八爪魚天橋|Octopus Bridge|p|14
+八達街|Pat Tat Street|h|
+八鄉路|Pat Heung Road|l|70
+公主道|Princess Margaret Road|g|57
+公園北路|Town Park Road North|l|6
+公園南路|Town Park Road South|l|6
+公庵路|Kung Um Road|l|13
+公爵街|Duke Street|g|3
+六合街|Luk Hop Street|h|6
+六嚿腹肌脊||m|
+共振橋|Resonance Bridge|o|2
+兼善里|Kim Shin Lane|f|
+冠冕台|Crown Terrace|d|3
+冠峰街|Kwun Fung Street|k|
+冠業街|Kwun Yip Street|c|
+冠發街|Kwun Fat Street|k|6
+冬青徑|Holly Drive|m|
+冬青道|Holly Road|b|2
+冰川花園|Glacier Garden|o|
+冰廠路|Ping Chong Road|r|
+凌霄徑|Sky Trail|l|4
+凡爾賽大道|Avenue de Versailles|l|2
+鳳帆徑|Fung Fan Path|r|
+凱榮路|Hai Wing Road|m|
+凹頭迴旋處|Au Tau Roundabout|l|7
+出水口路|Outfall Road|r|
+刀背屻||o|
+刀背徑||m|
+刀背徑||n|3
+分域碼頭街|Fenwick Pier Street|b|20
+分域街|Fenwick Street|b|26
+分流郊遊徑|Fan Lau Country Trail|r|
+列堤頓道|Lyttelton Road|a|8
+列拿士地臺|Rednaxela Terrace|a|4
+利南道|Lee Nam Road|d|11
+利園山道|Lee Garden Road|b|8
+利安道|Lee On Road|i|39
+利安里|Lee On Lane|i|2
+利工街|Lee Kung Street|g|
+利得街|Li Tak Street|e|
+利景街|Lee King Street|d|
+利東街|Lee Tung Street|b|2
+利東邨道|Lei Tung Estate Road|d|11
+利枝道|Lee Chi Road|d|4
+利業街|Lee Yip Street|e|
+利榮街|Lee Wing Street|d|
+利樂街|Lee Lok Street|d|2
+利民道|Lee Man Road|d|
+利源東街|Li Yuen Street East|a|
+利源西街|Li Yuen Street West|a|
+利牧徑|Claymore Avenue|d|7
+利發徑|Lee Fat Path|k|
+利益街|Lee Yick Street|l|
+利眾街|Lee Chung Street|c|8
+利群道|Li Kwan Avenue|b|2
+利興街|Lee Hing Street|d|
+前街|Chin Street|r|
+割草坳古道||p|2
+創富道|Chong Fu Road|c|6
+創新路|Chong San Road|n|35
+創業街|Chong Yip Street|i|8
+創科園路|Innovation and Technology Park Road|l|10
+劍橋道|Cambridge Road|g|3
+功樂道|Kung Lok Road|i|2
+加倫台|Clarence Terrace|a|
+加倫大道|Gallen Boulevard|m|
+加冕臺|Coronation Terrace|a|3
+加列山道|Mount Kellett Road|a|6
+加利利路|Galilee Road|m|
+加士居道|Gascoigne Road|e|44
+加士居道天橋|Gascoigne Road Flyover|e|26
+加多近街|Cadogan Street|a|19
+加寧街|Cleveland Street|b|5
+加州花園大道|Palm Springs Boulevard|l|13
+加惠民道|Ka Wai Man Road|a|5
+加拿分道|Carnarvon Road|e|6
+加路連山道|Caroline Hill Road|b|11
+加連威老廣場|Granville Square|e|5
+加連威老道|Granville Road|e|8
+勵德村|Yee King Road|b|
+勝利道|Victory Avenue|g|
+勝耀街|Shing Yiu Street|q|3
+勞力士徑|Lo Lik Shi Path|r|
+勤學里|Kan Hok Lane|o|6
+勵德街|Knight Street|g|5
+勵德邨道|Lai Tak Tsuen Road|b|8
+勵業街|Lai Yip Street|i|20
+勿地臣街|Matheson Street|b|6
+包華士道|Purves Road|b|2
+北京道|Peking Road|e|7
+北大刀屻至打石湖村橋頭官方山徑|Pak Tai To Yan - Ta Shek Wu Kiu Tau official trail|l|3
+北大嶼山公路|North Lantau Highway|j|42
+北大嶼山公路|North Lantau Highway|r|46
+北屋路|North House Drive|d|
+北山徑|North Mount Path|d|
+北峰嶂脊||r|
+北巖棧道|Pak Ngam Trail|r|
+北帝街|Pak Tai Street|g|8
+北拱街|Pak Kung Street|g|2
+北景街|North View Street|c|7
+北橋|Northern Bridge|o|2
+北河街|Pei Ho Street|f|10
+北海傍路|North Seafront Road|r|2
+北海街|Pak Hoi Street|e|9
+北港㘭路|Pak Kong Au Road|o|7
+北港古道||o|5
+北港路|Pak Kong Road|o|
+北潭涌自然教育徑|Pak Tam Chung Nature Trail|o|3
+北潭石脊||o|
+北潭路|Pak Tam Road|n|14
+北潭路|Pak Tam Road|o|13
+北潭郊遊徑|Pak Tam Country Trail|o|4
+北環路|North Perimeter Road|r|5
+北盛街|Pak Shing Street|n|3
+北社七里|Pak She Seventh Lane|r|
+北社三里|Pak She Third Lane|r|
+北社二里|Pak She Second Lane|r|
+北社五里|Pak She Fifth Lane|r|2
+北社六里|Pak She Sixth Lane|r|
+北社四里|Pak She Fourth Lane|r|
+北社壹里|Pak She First Lane|r|
+北社後街|Pak She Back Street|r|
+北社海傍路|Pak She Praya Road|r|
+北社街|Pak She Street|r|
+北街|North Street|a|4
+北角交匯處|North Point Interchange|c|2
+北角咀路|Pak Kok Tsui Road|r|
+北角臺|North Point Terrace|c|
+北角道|North Point Road|c|7
+北角邨里|North Point Estate Lane|c|6
+北路西段|Northern Road West|k|
+匯安里|Ui On Lane|a|
+匯景道|Sceneway Road|i|20
+匯東街|Wui Tung Street|r|7
+匯民道|Wui Man Road|e|32
+匯翔道|Wui Cheung Road|e|15
+十八鄉交匯處|Shap Pat Heung Interchange|l|24
+十八鄉路|Shap Pat Heung Road|l|52
+十間|Stewart Terrace|a|
+千溪海岸||o|
+千溪走廊||m|
+半山徑|Celestial Avenue|g|5
+半山街|Pun Shan Street|j|2
+半山路|Middle Hill Road|r|
+半春園路|Pun Chun Yuen Road|n|3
+卑利士道|Breezy Path|a|9
+卑利街|Peel Street|a|14
+卑路乍街|Belcher's Street|a|8
+卓維雅大道|Cervia Boulevard|l|
+卓裕大道|Premier Link|o|
+卓運街|Cheuk Wan Street|m|
+協和街|Hip Wo Street|i|99
+協和里|Hip Wo Lane|b|
+協欣街|Hip Yan Street|p|10
+協調道|Concorde Road|g|52
+南丁格爾路|Nightingale Road|e|9
+南丫島家樂徑|Lamma Island Family Walk|r|
+南京街|Nanking Street|e|14
+南亭廣場|South Pavilion Plaza|b|
+南圍路|Nam Wai Road|o|5
+南坑村路|Nam Hang Tsuen Road|l|
+南坑渠務維修道路|Nam Hang Drainage Access|m|
+南大嶼郊遊徑|South Lantau Country Trail|r|5
+南安街|Nam On Street|c|8
+南安里|Nam On Lane|c|5
+南寧街|Nam Ning Street|d|2
+南山古道|Old Nam Shan Path|r|
+南山徑|South Mount Path|d|
+南山新村路|Nam Shan San Tsuen Road|o|
+南山路|Nam Shan Road|r|
+南山邨道|Nam Shan Chuen Road|f|2
+南山里|Nam Shan Lane|o|
+南巖棧道|Nam Ngam Trail|r|
+南康街|Nam Hong Street|c|4
+南慶東路|Nam Hing East Road|l|
+南慶西路|Nam Hing West Road|l|7
+南昌街|Nam Cheong Street|f|99
+南朗山道|Nam Long Shan Road|d|42
+南望長堤|South Bank|g|
+南海傍路|South Seafront Road|r|
+南涌郊遊徑|Nam Chung Country Trail|m|6
+南灣坊|South Bay Close|d|4
+南灣徑|South Bay Path|d|3
+南灣道|South Bay Road|d|7
+南灣隧道|Nam Wan Tunnel|q|2
+南環路|South Perimeter Road|r|7
+南生圍路|Nam Sang Wai Road|l|10
+南盛街|Nam Shing Street|n|
+南角道|Nam Kok Road|g|2
+南路|South Road|i|
+南路|South Road|r|
+南運路|Nam Wan Road|n|43
+南邊圍路|Nam Pin Wai Road|o|7
+南邊圍迴旋處|Nam Pin Wai Roundabout|o|6
+南里|South Lane|a|3
+南頭街|Nam Tau Street|e|2
+南風徑|Nam Fung Path|d|7
+南風道|Nam Fung Road|d|26
+博學里|Pok Hok Lane|e|2
+博愛交匯處|Pok Oi Interchange|l|26
+博文街|Pok Man Street|e|11
+博泉徑|Pok Chuen Path|p|2
+博泉街|Pok Chuen Street|p|46
+博物館道|Museum Drive|e|18
+博研路|Pok Yin Road|n|7
+博覽西路|Expo Road West|r|10
+博覽道|Expo Drive|b|25
+博覽道中|Expo Drive Central|b|8
+博覽道東|Expo Drive East|b|21
+卡米爾徑|Carmel Avenue|l|
+卡連拿徑|Catalina Avenue|l|
+印洲塘郊遊徑|Double Haven Country Trail|m|22
+厚和街|Hau Wo Street|a|
+厚德里|Hau Tak Lane|b|2
+厚福街|Hau Fook Street|e|
+厚誠街|Houston Street|b|
+原野漫遊徑|Wildside Walk|l|3
+原野道|Wild Way|r|
+又一居道|Parc Oasis Road|f|
+又新街|Yau San Street|l|2
+友光街|Yau Kwong Street|r|
+友全街|Yau Chuen Street|l|
+友善街|Yau Shin Street|l|
+友愛廣場|Yau Oi Square|k|
+友愛橋|Yau Oi Bridge|k|3
+友愛路|Yau Oi Road|k|6
+友榮街|Yau Wing Street|r|
+友翔道|Yau Cheung Road|e|5
+叢林徑|Woods Path|d|
+古坑道|Kwu Hang Road|j|2
+古墓脊||j|
+古墓路||m|
+古屋里|Kwu Uk Lane|j|
+古廟路|Koo Miu Road|l|
+古洞北路|Kwu Tung North Road|m|16
+古洞南路|Kwu Tung South Road|m|2
+古洞路|Kwu Tung Road|l|7
+古雋街|Kwu Chun Street|m|4
+史樂信路|Shropshire Road|l|
+史釗域道|Stewart Road|b|11
+司徒拔道|Stubbs Road|b|79
+各各他山路|Calvary Road|m|2
+合一道|Hop Yat Road|g|
+合和食街|Hopewell Food Street|b|2
+合桃街|Walnut Street|e|
+合益路|Hop Yick Road|l|
+合群街|Hop Kwan Street|e|
+合財街|Hop Choi Street|l|
+吉利徑|Glee Path|f|2
+吉勝街|Kut Shing Street|c|4
+吉圍徑|Kat Wai Path|m|2
+吉士笠街|Gutzlaff Street|a|3
+吉席街|Catchick Street|a|10
+吉慶橋|Kat Hing Bridge|k|
+吉澳大街|Kat O Main Street|m|4
+吉祥街|Kat Cheung Crescent|m|3
+吊手北脊||p|4
+吊手岩南坑右脊||p|
+吊鐘路|Enkianthus Walk|l|
+吊馬脊||p|
+同仁街|Tung Yan Street|i|
+同和街|Tong Wo Street|j|2
+同德里|Tung Tak Lane|a|
+同文街|Tung Man Street|a|
+同樂徑|Governor's Walk|a|4
+同樂街|Tung Lok Street|l|3
+同發坊|Tung Fat Square|n|
+同福路|Tung Fuk Road|k|2
+同秀坊|Tung Sau Square|n|
+同茂坊|Tung Mau Square|n|
+名成街|Ming Shing Street|o|2
+吐露港公路|Tolo Highway|n|99
+吐露港公路|Tolo Highway|p|47
+吳家瑋學術廊|Chia-Wei Woo Academic Concourse|o|4
+吳松街|Woosung Street|e|12
+呈祥道|Ching Cheung Road|f|99
+告士打道|Gloucester Road|b|99
+和合石路|Wo Hop Shek Road|m|3
+和合街|Woo Hop Street|a|
+和域道|Warwick Road|g|
+和域道|Woolwich Road|l|
+和安里|Wo On Lane|a|
+和宜合交匯處|Wo Yi Hop Interchange|j|14
+和宜合道|Wo Yi Hop Road|q|54
+和宜合里|Wo Yi Hop Lane|j|2
+和家樓路|Wo Ka Lau Road|m|
+和富道|Wharf Road|c|3
+和平徑|Wo Ping Path|k|
+和平新村里|Wo Ping San Tsuen Lane|k|
+和康徑|Wo Hong Path|i|2
+和樂里|Wo Lok Lane|m|3
+和泰街|Wo Tai Street|m|13
+和滿街|Wo Mun Street|m|2
+和睦路|Wo Muk Road|m|9
+和福道|Watford Road|a|
+和興路|Wo Hing Road|m|6
+和豐街|Wo Fung Street|m|
+和隆街|Wo Lung Street|m|
+和順里|Wo Shun Lane|r|
+和風街|Wo Fung Street|a|2
+和鳴里|Wo Ming Lane|m|3
+咸美頓街|Hamilton Street|e|11
+品蘭街|Pentland Street|g|3
+哲徑|Philosophy Path|p|4
+唐人新村交匯處|Tong Yan San Tsuen Interchange|l|3
+唐人新村西路|Tong Yan San Tsuen West Road|l|
+唐人新村路|Tong Yan San Tsuen Road|l|19
+唐俊街|Tong Chun Street|o|28
+唐德街|Tong Tak Street|o|23
+唐明街|Tong Ming Street|o|23
+唐泰路|Tong Tai Road|l|
+唐炳源廣場|Tang Ping Yuan Square|e|
+唐賢街|Tong Yin Street|o|29
+唐賢里|Tong Yin Lane|o|5
+啓仁街|Kai Yan Street|i|5
+啓信道|Kai Shun Road|i|4
+啓康街|Kai Hong Close|j|2
+啓德道|Kai Tak Road|g|
+啓志街|Kai Chi Close|j|5
+啓成街|Kai Shing Street|i|12
+啓明街|Kai Ming Street|g|2
+啓業道|Kai Yip Road|i|
+啓樂街|Kai Lok Street|i|3
+啓民徑|Kai Man Path|k|
+啓泰里|Kai Tai Lane|i|
+啓發徑|Kai Fat Path|k|
+啓祥道|Kai Cheung Road|i|57
+啓福道|Kai Fuk Road|i|57
+啓福道天橋|Kai Fuk Road Flyover|i|10
+啓禮道|Kai Lai Road|i|4
+啓興道|Kai Hing Road|i|5
+啓華街|Kai Wah Street|i|5
+啓超道|Kai Chiu Road|b|7
+啟和路|Kai Wo Road|n|6
+啟德共融通道|Kai Tak GreenWay|g|19
+啟德地下購物街|Kai Tak Underground Shopping Street|g|7
+啟德橋|Kai Tak Bridge|g|
+啟德橋道|Kai Tak Bridge Road|g|18
+啟德隧道|Kai Tak Tunnel|g|10
+啟德體育大道|Kai Tak Sports Avenue|g|3
+啟新道|Kai San Road|h|6
+啟田道|Kai Tin Road|i|56
+啟航大道||g|3
+啟融里|Kai Yung Lane|g|
+善慶街|Shin Hing Street|a|
+善鄰里|Shin Lun Lane|g|2
+喇沙利道|La Salle Road|g|8
+喜利徑|Hi Lee Path|l|2
+喜士路|Hi Shi Road|r|3
+喜東街|Hei Tung Street|r|3
+喜業街|Hi Yip Street|l|
+喜泰街|Hi Tai Street|p|6
+喜靈洲路|Hei Ling Chau Road|r|
+喬木徑|Woodland Trail|n|
+喵喵脊||l|
+嘉健里|Ka Kin Lane|q|
+嘉兆里|Ka Siu Close|m|
+嘉和里山路|Ka Wo Li Hill Road|k|4
+嘉咸街|Graham Street|a|5
+嘉善街|Ka Shin Street|e|
+嘉安街|Ka On Street|a|4
+嘉定路|Ka Ting Road|q|
+嘉富坊|Ka Fu Close|m|
+嘉寧徑|Ka Ning Path|b|9
+嘉康里|Ka Hong Street|q|
+嘉恩街|Ka Yan Street|l|2
+嘉慶路|Ka Hing Road|q|
+嘉才里|Ka Choi Lane|k|3
+嘉拿多徑|Coronado Avenue|l|
+嘉敬里|Ka King Lane|n|
+嘉林邊道|Grampian Road|g|3
+嘉業街|Ka Yip Street|c|2
+嘉榮街|Ka Wing Street|i|4
+嘉樂街|Ka Lok Street|i|
+嘉澍路|Ka Shue Road|o|3
+嘉福里|Ka Fuk Lane|k|
+嘉禾街|Ka Wo Street|d|
+嘉蘭圍|Granville Circuit|e|2
+嘉道理道|Kadoorie Avenue|g|6
+嘉齡道|Gullane Road|g|3
+嘉龍路|Ka Lung Road|l|2
+噴水池廣場|Water Fountain Plaza|b|
+噴泉廣場|Fountain Plaza|a|
+四城林徑||j|2
+四山街|Sze Shan Street|i|3
+四川街|Sze Chuen Street|g|3
+四方山南脊||j|
+四方街|Square Street|a|5
+四桐脊||j|
+四美脊||m|
+四美街|Sze Mei Street|h|33
+四萬脊||n|
+四陂坊|Sze Pei Square|j|
+回歸徑||h|
+因特拉肯大道|Interlaken Avenue|m|
+國民路|Kwok Man Road|r|
+國瑞路|Kwok Shui Road|j|15
+國際橋|International bridge|m|2
+圍乪街|Wai Kek Street|q|5
+圍仔第一街|Wai Tsai First Street|r|
+圍仔第二街|Wai Tsai Second Street|r|
+圍仔街|Wai Tsai Street|r|
+園圃街|Yuen Po Street|e|3
+園林大道|Park Avenue|l|
+園藝街|Yuen Ngai Street|e|3
+圓墩圍|Yuen Tun Circuit|j|10
+圓墩郊遊徑|Yuen Tun Country Trail|j|8
+圓形天橋|Circular Bridge|b|
+圓洲角路|Yuen Chau Kok Road|p|9
+圖書館道|Library Boulevard|p|2
+土瓜灣道|To Kwa Wan Road|g|37
+地利根德里|Tregunter Path|a|3
+地塘仔郊遊徑|Tei Tong Tsai Country Trail|r|
+地士道街|Thistle Street|e|
+地錦路|Verbena Road|f|
+圳邊街|Chun Pin Street|q|3
+均益街|Kwan Yick Street|a|
+坑口永隆路|Hang Hau Wing Lung Road|o|
+坑口道|Hang Hau Road|o|24
+坑坪街|Hang Ping Street|q|
+坑溪里|Hang Kai Lane|n|
+坑頭路|Hang Tau Road|m|
+坡板脊||d|
+坡面徑|Po Min Path|n|3
+坪利路|Peng Lei Road|r|4
+坪原路|Ping Yuen Road|m|6
+坪愉徑|Peng Yu Path|r|2
+坪朗路|Ping Long Road|n|
+坪洋交匯處|Ping Yeung Interchange|m|8
+坪洲好景街|Peng Chau Ho King Street|r|2
+坪洲永安街|Peng Chau Wing On Street|r|
+坪石里|Ping Shek Lane|i|2
+坪輋路|Ping Che Road|m|13
+坪輋隔田|Ping Che Kat Tin|m|
+坳背灣街|Au Pui Wan Street|p|2
+埃華街|Ivy Street|e|7
+城南道|South Wall Road|g|5
+城市花園道|City Garden Road|c|2
+城河道|Shing Ho Road|p|3
+城皇街|Shing Wong Street|a|
+城西道|Shing Sai Road|a|28
+城門引水道|Shing Mun Catchwater|j|7
+城門林道－鉛礦坳段|Shing Mun Forest Track – Lead Mine Pass Section|j|
+城門道|Shing Mun Road|j|18
+城門道|Shing Mun Road|q|8
+城門里|Shing Mun Lane|j|3
+城門隧道|Shing Mun Tunnels|p|6
+城門隧道公路|Shing Mun Tunnel Road|p|29
+城隍街|Shing Wong Street|a|2
+域多利皇后街|Queen Victoria Street|a|9
+域多利道|Victoria Road|d|73
+培德街|Pui Tak Street|f|
+培成路|Pui Shing Road|o|21
+培成里|Pui Shing Lane|o|2
+培正道|Pui Ching Road|g|25
+培民街|Pui Man Street|h|4
+培賢里|Pui Yin Lane|n|3
+基利坊|Greig Crescent|c|
+基利路|Greig Road|c|9
+基堤道|Embankment Road|g|6
+基業街|Kei Yip Street|i|5
+基業里|Kei Yip Lane|i|3
+基隆街|Ki Lung Street|f|9
+堅尼地道|Kennedy Road|b|26
+堅巷|Caine Lane|a|
+堅彌地城新海旁|New Praya, Kennedy Town|a|15
+堅彌地城海旁|Praya, Kennedy Town|a|15
+堅彌地街|Kennedy Street|b|6
+堅拿道天橋|Canal Road Flyover|b|27
+堅拿道巴士專用線|Canal Road bus only road|b|4
+堅拿道東|Canal Road East|b|16
+堅拿道西|Canal Road West|b|17
+堅道|Caine Road|a|23
+堡壘街|Fort Street|c|3
+堤畔徑|Bayside Drive|r|8
+堪仕達道|Homestead Road|a|2
+堪富利士道|Humphreys Avenue|e|2
+塘亨路|Tong Hang Road|k|8
+塘尾道|Tong Mi Road|e|42
+塘福引水道|Tong Fuk Catchwater|r|9
+塘肚古道||m|
+塘邊徑|Tong Bin Lane|d|8
+塘面脊||n|
+塱原廣場|Long Valley Plaza|m|
+墳頭路||l|2
+壁屋村路|Pik Uk Tsuen Road|o|2
+壆圍南路|Pok Wai South Road|l|6
+壆圍西路|Pok Wai West Road|l|
+壆圍路|Pok Wai Road|l|2
+壩尾路|Pa Mei Road|r|2
+士丹利街|Stanley Street|a|5
+士丹頓街|Staunton Street|a|10
+士他令道|Stirling Road|g|
+士他花利街|Staveley Street|a|
+士林一巷|Residence Lane 1|p|2
+士林三巷|Residence Lane 3|p|2
+士林二巷|Residence Lane 2|p|2
+士林四巷|Residence Lane 4|p|3
+士林路|Residence Road|p|9
+士美菲路|Smithfield|a|48
+士達福信路|Staffordshire Avenue|l|
+壽富街|Sau Fu Street|l|3
+壽山村道|Shouson Hill Road|d|6
+壽臣山徑|Shouson Hill Drive|d|
+壽臣山道東|Shouson Hill Road East|d|
+壽臣山道西|Shouson Hill Road West|d|3
+壽菊路|Marigold Road|f|3
+夏力道|Harlech Road|a|4
+夏慤道|Harcourt Road|a|67
+夏慤道天橋|Harcourt Road Flyover|a|7
+外景路|News Street|o|2
+多實街|Dorset Crescent|g|4
+多岐路|confusing|p|
+多石徑|To Shek Path|p|2
+多石脊||p|3
+多石街|To Shek Street|p|27
+多福道|To Fuk Road|g|9
+大井街|Tai Cheng Street|g|6
+大光里|Tai Kwong Lane|n|
+大全街|Tai Tsun Street|e|2
+大刀屻徑|Tai To Yan Path|l|
+大利街|Dai Li Street|n|
+大南街|Tai Nan Street|e|8
+大南西街|Tai Nan West Street|f|10
+大口環道|Sandy Bay Road|d|5
+大同街|Tai Tung Street|h|2
+大和尚脊||r|
+大喜街|Dai Hei Street|n|8
+大圍新村路|Tai Wai New Village Road|p|4
+大圍第一街|First Street Tai Wai|p|2
+大圍第七街|Seventh Street Tai Wai|p|
+大圍第三街|Third Street Tai Wai|p|
+大圍第九街|Ninth Street Tai Wai|p|
+大圍第二街|Second Street Tai Wai|p|
+大圍第五街|Fifth Street Tai Wai|p|
+大圍第八街|Eighth Street Tai Wai|p|
+大圍第六街|Sixth Street Tai Wai|p|
+大圍第十街|Tenth Street Tai Wai|p|
+大圍第四街|Fourth Street Tai Wai|p|3
+大圍道|Tai Wai Road|p|24
+大圓街|Tai Yuen Street|q|2
+大地塘古道||r|
+大坑口路|Tai Hang Hau Road|o|
+大坑徑|Tai Hang Drive|b|5
+大坑東道|Tai Hang Tung Road|f|44
+大坑西街|Tai Hang Sai Street|f|4
+大坑道|Tai Hang Road|b|45
+大坑道天橋|Tai Hang Road Flyover|b|8
+大坳門山橫山徑||o|
+大坳門路|Tai Au Mun Road|o|2
+大坳門道|Tai Au Mun Road|o|3
+大城石澗徑||j|2
+大埔仔徑|Tai Po Tsai Trail|o|2
+大埔公路 - 大圍段|Tai Po Road – Tai Wai|p|2
+大埔公路－元洲仔段|Tai Po Road – Yuen Chau Tsai|n|68
+大埔公路－大圍段|Tai Po Road – Tai Wai|p|38
+大埔公路－大埔滘段|Tai Po Road – Tai Po Kau|n|88
+大埔公路－大窩段|Tai Po Road – Tai Wo|n|16
+大埔公路－沙田嶺段|Tai Po Road – Sha Tin Heights|p|45
+大埔公路－沙田段|Tai Po Road – Sha Tin|p|99
+大埔公路－琵琶山段|Tai Po Road – Piper's Hill|p|8
+大埔公路－馬料水段|Tai Po Road – Ma Liu Shui|p|72
+大埔區單車主幹綫|Major Cycle Track of Tai Po District|n|
+大埔太和路|Tai Po Tai Wo Road|n|64
+大埔水窩路|Tai Po Shui Wo Road|n|3
+大埔滘林徑  (藍/黃/啡路)|Tai Po Kau Forest Walks (Blue/Yellow/Brown Walk)|n|
+大埔滘林徑 (啡路)|Tai Po Kau Forest Walks (Brown Walk)|n|2
+大埔滘林徑 (紅/藍路)|Tai Po Kau Forest Walks (Red/Blue Walk)|n|
+大埔滘林徑 (紅/黃/藍/啡路)|Tai Po Kau Forest Walks (Red/Yellow/Blue/Brown Walk)|n|3
+大埔滘林徑 (紅路)|Tai Po Kau Forest Walks (Red Walk)|n|2
+大埔滘林徑 (藍/黃/啡路)|Tai Po Kau Forest Walks (Blue/Yellow/Brown Walk)|n|3
+大埔滘林徑 (藍路)|Tai Po Kau Forest Walks (Blue Walk)|n|4
+大埔滘林徑 (黃/啡路)|Tai Po Kau Forest Walks (Yellow/Brown Walk)|n|2
+大埔滘林徑 (黃路)|Tai Po Kau Forest Walks (Yellow Walk)|n|3
+大埔滘林道－滘鉛段|Tai Po Kau Forest Track – Kau Lead Section|n|
+大埔滘林道－環迴路段|Tai Po Kau Forest Track – Loop Track Section|n|
+大埔滘自然教育徑|Tai Po Kau Nature Trail|n|
+大埔道|Tai Po Road|f|99
+大埔郊野步行徑|Tai Po Country Trail|n|
+大埔頭徑|Tai Po Tau Drive|n|3
+大埔頭水圍路|Tai Po Tau Shui Wai Road|n|6
+大埔頭路|Tai Po Tau Road|n|5
+大埔龍尾路|Tai Po Lung Mei Road|n|3
+大壩街|Tai Pa Street|j|3
+大學街|University Street|a|7
+大學道|University Avenue|p|14
+大學道|University Drive|a|7
+大學道|University Road|o|14
+大安臺|Tai On Terrace|a|
+大宏街|Dai Wang Street|n|2
+大富街|Dai Fu Street|n|6
+大尾篤家樂徑|Tai Mei Tuk Family Walk|n|4
+大屋街|Tai Uk Street|j|2
+大嶺排||l|
+大嶼山林道 - 南山段|Lantau Forest Track – Nam Shan Section|r|
+大嶼山林道－芝麻灣段|Lantau Forest Track – Chi Ma Wan Section|r|2
+大巷|Tai Lane|r|
+大帽山家樂徑|Tai Mo Shan Family Walk|j|
+大帽山林道|Tai Mo Shan Forest Track|j|4
+大帽山道|Tai Mo Shan Road|j|5
+大帽山遠足研習徑|Tai Mo Shan Hiking Practice Trail|j|2
+大庵路|Tai Om Road|n|3
+大廈街|Tai Ha Street|q|7
+大廣場|Grand Plaza|p|
+大強街|Power Street|c|4
+大德街|Tai Tak Street|c|
+大成街|Tai Shing Street|h|2
+大政街|Tai Ching Street|e|
+大新後街|Tai San Back Street|r|2
+大新海傍路|Tai San Praya Road|r|
+大新街|Tai San Street|r|2
+大方街|Tai Fong Street|k|9
+大旗嶺路|Tai Kei Leng Road|l|9
+大昌街|Dai Cheong Street|n|11
+大明里|Tai Ming Lane|n|
+大景街|Dai King Street|n|4
+大有街|Tai Yau Street|h|2
+大東山北脊||r|
+大東山南脊|southern ridge|r|
+大棠山道|Tai Tong Shan Road|l|8
+大棠自然教育徑|Tai Tong Nature Trail|k|
+大棠路|Tai Tong Road|l|53
+大業街|Tai Yip Street|i|7
+大業里|Tai Yip Lane|i|3
+大榕峽道||n|2
+大榮里|Tai Wing Lane|n|
+大樹下東路|Tai Shu Ha Road East|l|8
+大樹下西路|Tai Shu Ha Road West|l|14
+大橋路|Tai Kiu Road|l|
+大欖林道－深井水塘段|Tai Lam Forest Track – Sham Tseng Reservoir Section|j|
+大欖涌引水道A段|Tai Lam Chung Catchwater Section A|k|
+大欖涌引水道B段|Tai Lam Chung Catchwater Section B|l|
+大欖涌引水道C段|Tai Lam Chung Catchwater Section C|l|17
+大欖涌引水道E段|Tai Lam Chung Catchwater Section E|k|
+大欖涌引水道G段|Tai Lam Chung Catchwater Section G|k|
+大欖涌引水道J段|Tai Lam Chung Catchwater Section J|k|3
+大欖涌引水道K段|Tai Lam Chung Catchwater Section K|j|3
+大欖涌引水道L段|Tai Lam Chung Catchwater Section L|j|
+大欖涌引水道M段|Tai Lam Chung Catchwater Section M|j|3
+大欖涌引水道N段|Tai Lam Chung Catchwater Section N|j|3
+大欖涌引水道O段|Tai Lam Chung Catchwater Section O|j|
+大欖涌水塘越野單車徑|Tai Lam Chung Reservoir Mountain Bike Trail|k|7
+大欖涌路|Tai Lam Chung Road|k|6
+大欖涌郊遊徑|Tai Lam Chung Country Trail|l|3
+大欖煤氣管道|Tai Lam Town Gas Pipeline|k|2
+大欖煤氣管道|Tai Lam Town Gas Pipeline|j|12
+大欖自然教育徑|Tai Lam Nature Trail|k|
+大欖角迴旋處|Tai Lam Kok Roundabout|k|7
+大欖隧道|Tai Lam Tunnel|j|2
+大水井古道||o|3
+大水坑北街|Tai Shui Hang North Street|p|2
+大水坑南街|Tai Shui Hang South Street|p|2
+大河道|Tai Ho Road|j|64
+大河道北|Tai Ho Road North|j|11
+大沽街|Taku Street|g|
+大洞脊||n|
+大浪灣道|Big Wave Bay Road|d|
+大浪灣遠足徑|Tai Long Wan Hiking Trail|o|5
+大涌口路|Tai Chung Hau Road|o|3
+大涌橋路|Tai Chung Kiu Road|p|99
+大涌道|Tai Chung Road|j|48
+大涌道迴旋處|Tai Chung Road Roundabout|j|8
+大潭家樂徑|Tai Tam Family Walk|d|3
+大潭水塘道|Tai Tam Reservoir Road|d|28
+大潭西引水道|Tai Tam West Catchwater|d|13
+大潭道|Tai Tam Road|d|13
+大潭道|Tai Tam Road|c|10
+大潭郊遊徑|Tai Tam Country Trail|d|9
+大澳太平街|Tai O Tai Ping Street|r|
+大澳永安街|Tai O Wing On Street|r|2
+大澳海濱長廊|Tai O Promenade|r|3
+大澳涌行人橋|Kat Hing Back Street|r|2
+大澳街市街|Tai O Market Street|r|4
+大澳道|Tai O Road|r|9
+大灘樹木研習徑|Tai Tan Tree Walk|n|
+大灘郊遊徑|Tai Tan Country Trail|n|4
+大王東街|Tai Wong Street East|b|3
+大王西街|Tai Wong Street West|b|
+大王里|Tai Wong Lane|c|
+大球場徑|Stadium Path|b|2
+大環道|Tai Wan Road|g|2
+大環道東|Tai Wan Road East|g|7
+大環頭路|Tai Wan Tau Road|o|4
+大發街|Dai Fat Street|n|14
+大白田徑|Tai Pak Tin Path|q|3
+大白田村路|Tai Pak Tin Tsuen Road|j|
+大白田街|Tai Pak Tin Street|q|8
+大白田里|Tai Pak Tin Lane|q|
+大盛街|Dai Shing Street|n|7
+大石口路|Tai Shek Hau Road|r|
+大石脊||r|
+大石街|Tai Shek Street|c|2
+大石頂北脊||k|2
+大磡道|Tai Hom Road|h|12
+大福街|Dai Fuk Street|n|4
+大窩交匯處|Tai Wo Interchange|q|5
+大窩口道|Tai Wo Hau Road|q|48
+大窩坪道|Tai Woh Ping Road|f|3
+大窩東支路|Tai Wo Service Road East|n|25
+大窩西支路|Tai Wo Service Road West|n|13
+大網仔路|Tai Mong Tsai Road|o|28
+大美督梯台|Tai Mei Tuk Landing|n|3
+大美督路|Tai Mei Tuk Road|n|15
+大老山公路|Tate's Cairn Highway|p|99
+大老山北脊||h|
+大老山古道|Tate's Ridge|p|2
+大老山隧道|Tate's Cairn Tunnel|p|2
+大老山隧道|Tate's Cairn Tunnel|h|41
+大腦古道|Tai No Ancient Trail|o|
+大興堤路|Tai Hing Tai Road|r|2
+大興街|Tai Hing Street|k|4
+大菜園路|Tai Tsoi Yuen Road|r|
+大華街|Dai Wah Street|n|8
+大蒸場路|Tai Ching Cheung Road|q|
+大藍湖路|Tai Lam Wu Road|o|5
+大蠔交匯處|Tai Ho Interchange|r|4
+大角咀道|Tai Kok Tsui Road|e|37
+大貴街|Dai Kwai Street|n|23
+大連排道|Tai Lin Pai Road|q|24
+大道村路|Tai To Tsuen Road|l|
+大陂坊|Tai Pei Square|j|3
+大陂頭徑|Tai Pei Tau Path|l|
+大陽輋路|Tai Yeung Che Road|n|2
+大隴街|Tai Loong Street|q|6
+大靈走廊||n|
+大面嶺||l|
+大順街|Dai Shun Street|n|
+大頭嶺第1巷|Tai Tau Leng 1st Lane|m|
+大頭嶺第2巷|Tai Tau Leng 2nd Lane|m|2
+大頭嶺第3巷|Tai Tau Leng 3rd Lane|m|2
+大頭嶺第4巷|Tai Tau Leng 4th Lane|m|2
+大頭嶺第5巷|Tai Tau Leng 5th Lane|m|
+大頭嶺第6巷|Tai Tau Leng 6th Lane|m|
+大頭嶺第7巷|Tai Tau Leng 7th Lane|m|
+大頭嶺迴旋處|Tai Tau Leng Roundabout|m|12
+大館里|Tai Kwun Lane|a|6
+大馬色路|Damascus Road|m|3
+大鴻街|Dai Hung Street|n|
+大鵬街|Dai Pang Street|n|2
+大龍徑||p|
+天光道|Tin Kwong Road|g|11
+天后廟廣場|Tin Hau Temple Piazza|j|
+天后廟道|Tin Hau Temple Road|c|8
+天后橋|Tin Hau Bridge|k|4
+天后路|Tin Hau Road|k|16
+天喜街|Tin Hei Street|l|
+天地人路|Tin Tei Yan Road|k|
+天城路|Tin Shing Road|l|54
+天壇街|Tin Tan Street|l|4
+天寶街|Tien Poa Street|b|2
+天平路|Tin Ping Road|m|10
+天平里|Tin Ping Lane|m|
+天影徑|Tin Ying Path|l|3
+天影路|Tin Ying Road|l|48
+天恩路|Tin Yan Road|l|12
+天慈路|Tin Tsz Road|l|19
+天文臺圍|Observatory Court|e|
+天文臺道|Observatory Road|e|2
+天暉路|Tin Fai Road|l|
+天月路|Tin Yuet Road|l|
+天柏路|Tin Pak Road|l|12
+天桃街|Tin To Street|l|
+天業路|Tin Yip Road|l|
+天榮路|Tin Wing Road|l|12
+天樂里|Tin Lok Lane|b|7
+天河路|Tin Ho Road|l|8
+天湖路|Tin Wu Road|l|21
+天牛獻瑞脊||l|
+天瑞徑|Tin Shui Path|l|4
+天瑞路|Tin Shui Road|l|55
+天祥路|Tin Cheung Road|l|17
+天福路|Tin Fuk Road|l|21
+天秀路|Tin Sau Road|l|34
+天窗石小徑||p|
+天窗脊|Skylight Ridge|r|
+天竹街|Tin Chuk Street|l|
+天美街|Tin Mei Street|l|
+天耀路|Tin Yiu Road|l|17
+天華路|Tin Wah Road|l|43
+天葵路|Tin Kwai Road|l|27
+天際里東|Tin Chai Lane East|g|
+天際里西|Tin Chai Lane West|g|
+天靖街|Tin Ching Street|l|
+天順里|Tin Shun Lane|l|
+天香街|Tin Heung Street|i|
+天龍路|Tin Lung Road|l|14
+太原街|Tai Yuen Street|b|10
+太古城道|Taikoo Shing Road|c|35
+太古灣道|Taikoo Wan Road|c|25
+太和橋|Tai Wo Bridge|n|
+太和街|Tai Wo Street|b|4
+太子台|Prince's Terrace|a|
+太子道東|Prince Edward Road East|h|76
+太子道西|Prince Edward Road West|g|62
+太子道西天橋|Prince Edward Road West Flyover|e|4
+太安街|Tai On Street|c|26
+太富街|Tai Foo Street|c|2
+太寧街|Tai Ning Street|c|4
+太平山街|Tai Ping Shan Street|a|6
+太平道|Peace Avenue|g|4
+太康街|Tai Hong Street|c|24
+太極場|Tai Chi Area|p|
+太極廣場|Tai Chi Square|h|
+太極練習場|Tai-chi Area|e|
+太榮路|Tai Wing Avenue|c|10
+太樂街|Tai Lok Street|c|
+太白臺|Tai Pak Terrace|a|
+太祥街|Tai Cheong Street|c|10
+太茂路|Tai Mou Avenue|c|
+太裕路|Tai Yue Avenue|c|3
+太豐路|Tai Fung Avenue|c|6
+夾坑排||l|
+奇靈里|Ki Ling Lane|a|4
+奉天街|Fung Tin Street|d|
+奕蔭街|Yik Yam Street|b|3
+奧卑利街|Old Bailey Street|a|7
+奶路臣街|Nelson Street|e|14
+好利街|Ho Lee Street|r|
+好景台|Ho King Toi|r|
+好景街|Ho King Street|d|
+妙高臺|Excelsior Terrace|a|
+姻緣脊||h|
+威利麻街|Wilmer Street|a|6
+威靈頓街|Wellington Street|a|13
+威非路道|Whitfield Road|b|7
+威龍徑||l|2
+媽廟路|Ma Miu Road|l|24
+媽橫路|Ma Wang Road|l|32
+媽騰古道|Ma Tang Ancient road|m|
+子午橋||h|2
+子午石脊||p|2
+孔嶺北路|Hung Leng North Road|m|
+孔雀道|Peacock Road|c|
+孖峰嶺路|Ma Fung Ling Road|l|5
+孖庶街|Marsh Street|g|2
+孖指徑||p|
+孖橋|Twin Bridges|p|4
+孖沙街|Mercer Street|a|6
+孝思徑|Hau Sze Path|k|
+孝民街|Hau Man Street|g|
+孟公屋路|Mang Kung Uk Road|o|6
+孟公窩路|Mang Kung Wo Road|o|3
+學佬巷|Hok Loo Lane|r|4
+學林里|Hok Lam Lane|o|
+學校路|School Road|r|3
+學餘里|Hok Yu Lane|g|2
+守仁徑|Sau Yan Path|i|2
+安信徑|On Shun Path|l|
+安信街|On Shun Street|l|2
+安健道|On Kin Road|o|28
+安全街|On Chuen Street|m|8
+安和里|On Wo Lane|a|
+安善道|On Shin Road|i|4
+安埔路|On Po Road|n|25
+安埔里|On Po Lane|n|4
+安域道|Alnwick Road|g|
+安定道|On Ting Road|h|
+安富道|On Fu Road|n|9
+安寧徑|Serenity Path|o|
+安寧里|On Ning Lane|a|
+安居街|On Kui Street|m|4
+安島徑|Angel Island Avenue|l|
+安平街|On Ping Street|p|8
+安庶庇街|Ormsby Street|b|5
+安康路|On Hong Road|l|2
+安德道|On Tak Road|i|2
+安徽街|Anhui Street|g|
+安心街|On Sum Street|p|33
+安愉徑|On Yu Path|o|12
+安愉道|On Yu Road|o|62
+安慈路|On Chee Road|n|5
+安慶臺|On Hing Terrace|a|
+安捷街|On Chit Street|q|8
+安捷里|On Chit Lane|q|
+安明街|On Ming Street|p|24
+安景街|On King Street|p|23
+安業街|On Yip Street|c|8
+安榮街|On Wing Street|j|
+安樂里|On Lok Lane|b|
+安樂門街|On Lok Mun Street|m|3
+安民坊|On Man Square|n|3
+安泰街|On Tai Street|a|6
+安泰路|On Tai Road|n|5
+安浩里|On Ho Lane|n|3
+安田街|On Tin Street|i|16
+安睦街|On Muk Street|p|16
+安睦里|On Muk Lane|p|2
+安碧道|On Pik Road|o|
+安祥路|On Cheung Road|n|17
+安福街|On Fuk Street|m|
+安禧街|On Hei Street|o|33
+安秀道|On Sau Road|i|64
+安群街|On Kwan Street|p|5
+安翠街|On Chui Street|i|10
+安耀街|On Yiu Street|p|14
+安聯古道||o|4
+安育路|On Yuk Road|j|10
+安興里|On Hing Lane|p|4
+安良里|On Leung Lane|l|3
+安茵街|On Yan Street|i|17
+安華街|On Wah Street|i|
+安蘭街|On Lan Street|a|3
+安賢街|On Yin Street|j|6
+安足街|On Chuk Street|q|6
+安逸街|On Yat Street|j|4
+安運道|On Wan Road|e|7
+安達坊|On Tat Square|l|15
+安達臣道|Anderson Road|i|7
+安邦路|On Pong Road|n|3
+安靜道|On Ching Road|g|
+安駿里|On Chun Lane|l|2
+安麗街|On Lai Street|p|14
+宋皇臺道|Sung Wong Toi Road|g|41
+完善路|Yuen Shin Road|n|15
+宏光道|Wang Kwong Road|i|34
+宏冠道|Wang Kwun Road|i|2
+宏利街|Wang Lee Street|l|6
+宏基街|Wang Kee Street|i|
+宏安道|Wang On Road|c|
+宏富街|Wang Fu Street|l|
+宏展街|Wang Chin Street|i|7
+宏德街|Wang Tak Street|b|
+宏業南街|Wang Yip Street South|l|
+宏業東街|Wang Yip Street East|l|6
+宏業西街|Wang Yip Street West|l|9
+宏樂街|Wang Lok Street|l|42
+宏泰道|Wang Tai Road|i|5
+宏照道|Wang Chiu Road|i|60
+宏發徑|Wang Fat Path|l|3
+宏茂街|Wang Mau Street|i|
+宏華街|Wang Wa Street|c|4
+宏豐臺|Wang Fung Terrace|b|3
+宏貝道|Wang Pui Road|r|3
+宏通街|Wang Tung Street|i|5
+宏達路|Wang Tat Road|l|36
+宏遠街|Wang Yuen Street|i|
+宏開道|Wang Hoi Road|i|6
+官坑脊||n|2
+官涌街|Kwun Chung Street|e|
+定國街|Ting Kwok Street|j|3
+定安街|Ting On Street|i|4
+定富街|Ting Fu Street|i|3
+定業街|Ting Yip Street|i|
+定裕坊|Ting Yue Square|i|2
+定豐街|Ting Fung Street|j|
+宜安街|Yee On Street|i|4
+宜昌街|Ichang Street|e|
+宜春街|Yi Chun Street|o|5
+宜正里|Yi Ching Lane|p|2
+客西馬尼徑|Gethemane Path|m|
+容容路|Yung Yung Road|o|
+密林迷糊山徑||r|
+富健街|Fu Kin Street|p|16
+富善街|Fu Shin Street|n|2
+富地路|Fu Tei Road|k|3
+富坪街|Fu Peng Street|r|
+富安街|Fu On Street|g|2
+富寧街|Fu Ning Street|g|11
+富寶路|Fu Po Road|p|5
+富崗山路|Fu Kong Shan Road|r|3
+富康街|Fu Hong Street|c|4
+富強街|Fu Keung Street|h|2
+富忠里|Fu Chung Lane|n|2
+富怡道|Fu Yee Road|c|7
+富昌徑|Fu Cheong Path|j|
+富明街|Foo Ming Street|b|3
+富東街|Fu Tung Street|r|6
+富業街|Fu Yip Street|l|20
+富榮街|Fu Wing Street|j|
+富欣道|Harmony Road|c|6
+富池徑|Fu Chi Path|h|
+富源街|Foo Yuen Street|h|
+富田里|Fu Tin Lane|p|2
+富發里|Fu Fat Lane|k|4
+富盛街|Fu Shing Street|k|3
+富福路|Fu Fuk Road|k|2
+富美東街|Fu Mei Street East|h|5
+富美街|Fu Mei Street|h|7
+富翠街|Fu Tsui Street|c|
+富華街|Fu Wah Street|j|
+富裕街|Fu Yue Street|h|2
+富貴徑|Fu Kwai Path|q|
+富貴橋|Fu Kwai Bridge|d|2
+富貴街|Foo Kwai Street|e|4
+富運街|Fu Wan Street|h|
+寓安里|Yue On Lane|o|
+寧富街|Ning Foo Street|c|4
+寧波街|Ning Po Street|e|4
+寧泰路|Ning Tai Road|p|33
+寧華街|Ning Wah Street|h|
+寧遠街|Ning Yuen Street|h|4
+寨乪路|Chai Kek Road|n|2
+寮肚路|Liu To Road|q|15
+寶來街|Po Loi Street|g|2
+寶其利街|Bulkeley Street|g|4
+寶勒巷|Prat Avenue|e|
+寶坑徑|Po Hang Path|o|3
+寶坪街|Po Peng Street|r|
+寶城街|Po Shing Street|p|9
+寶域路|Berwick Road|l|3
+寶安橋|Po On Bridge|r|
+寶寧路|Po Ning Road|o|24
+寶寧里|Po Ning Lane|o|5
+寶峰徑|Parkvale Drive|r|5
+寶康路|Po Hong Road|o|52
+寶文街|Po Man Street|c|2
+寶昂路|Po Ngong Drive|r|10
+寶梨街|Po Lei Street|q|3
+寶業街|Po Yip Street|l|23
+寶樂坊|Po Lok Square|l|
+寶樹里|Po Shu Lane|l|
+寶湖道|Plover Cove Road|n|27
+寶湖里|Po Wu Lane|n|
+寶珊道|Po Shan Road|a|2
+寶珠潭橋|Po Chue Tam Bridge|r|
+寶珮街|Po Pui Street|i|2
+寶琳北路|Po Lam Road North|o|52
+寶琳北路;敬賢里|Po Lam Road North; King Yin Lane|o|
+寶琳南路|Po Lam Road South|o|3
+寶琳路|Po Lam Road|i|52
+寶琳里|Po Lam Lane|o|4
+寶石徑|Sapphire Path|o|
+寶石湖路|Po Shek Wu Road|m|38
+寶聯徑|Po Luen Path|c|10
+寶華街|Po Wa Street|a|
+寶豐台|Po Fung Terrace|j|2
+寶豐路|Po Fung Road|j|
+寶豐路|Po Fung Road|o|16
+寶輪街|Po Lun Street|f|8
+寶運路|Po Wan Road|m|29
+寶邑路|Po Yap Road|o|34
+寶鄉坊|Po Heung Square|n|6
+寶鄉橋|Po Heung Bridge|n|2
+寶鄉街|Po Heung Street|n|19
+寶鄉里|Po Heung Lane|n|
+寶雅路|Po Nga Road|n|13
+寶雲徑|Bowen Drive|a|3
+寶雲道|Bowen Road|b|31
+寶靈街|Bowring Street|e|10
+寶靈頓道|Bowrington Road|b|6
+寶順路|Po Shun Road|o|52
+寶馬山道|Braemar Hill Road|c|13
+將藍公路|Tseung Lam Highway|o|70
+將藍公路|Tseung Lam Highway|i|15
+將軍勒馬脊||k|2
+將軍澳南海濱長廊|Tseung Kwan O South Waterfront Promenade|o|3
+將軍澳南海濱長廊北橋|North Bridge at Tseung Kwan O South Waterfront Promenade|o|
+將軍澳海濱南橋|Tseung Kwan O Promenade Southern Bridge|o|
+將軍澳華人永遠墳場通道|Junk Bay Chinese Permanent Cemetery access road|i|4
+將軍澳道|Tseung Kwan O Road|i|43
+將軍澳隧道|Tseung Kwan O Tunnel|o|2
+將軍澳隧道公路|Tseung Kwan O Tunnel Road|o|43
+將軍澳－藍田隧道|Tseung Kwan O-Lam Tin Tunnel|o|11
+對衡道|Durham Road|g|4
+小冷水路|Siu Lang Shui Road|k|3
+小商路|Siu Sheung Road|l|20
+小坑口路|Siu Hang Hau Road|o|
+小夏威夷徑|Little Hawaii Trail|o|3
+小徑||j|
+小橋流水|Little Bridge|p|
+小欖交匯處|Siu Lam Interchange|k|7
+小欖村路|Siu Lam Tsuen Road|k|4
+小欖路|Siu Lam Road|k|5
+小瀝源第一巷|Siu Lek Yuen First Lane|p|
+小瀝源第三巷|Siu Lek Yuen Third Lane|p|
+小瀝源第二巷|Siu Lek Yuen Second Lane|p|
+小瀝源第五巷|Siu Lek Yuen Fifth Lane|p|
+小瀝源第六巷|Siu Lek Yuen Sixth Lane|p|2
+小瀝源第四巷|Siu Lek Yuen Fourth Lane|p|
+小瀝源路|Siu Lek Yuen Road|p|87
+小百萬大道|New Asia College Mall|p|
+小石澳山徑||m|
+小西灣道|Siu Sai Wan Road|c|47
+小鎮大街南|Main Street South|r|
+小鎮廣場|Town Square|r|5
+小長城|Mini Great Wall|r|8
+小食里|Siu Sik Lane|r|
+小馬山橋|Siu Ma Shan Bridge|c|
+小龍徑||p|
+小龍潭水||m|
+尖山隧道|Eagle's Nest Tunnel|p|5
+尖沙咀街坊福利會廣場|Tsim Sha Tsui District Kaifong  Welfare Association Square|e|
+尖沙徑||p|
+尚堤徑|Chianti Drive|r|
+尚業街|Sheung Yip Street|i|11
+尼斯徑|Rue de Nice|l|
+尾逢路|Mei Fung Road|l|3
+居仁里|Kui Yan Lane|a|
+居賢坊|Kui In Fong|a|2
+居達街|Kui Tat Street|m|
+居適街|Kui Sik Street|m|
+屈地街|Whitty Street|a|6
+屈臣道|Watson Road|b|
+屋蘭士街|Oaklands Avenue|a|3
+屋蘭士里|Oaklands Path|a|8
+屏信街|Ping Shun Street|l|
+屏健里|Ping Kin Lane|l|
+屏唐北街|Ping Tong Street North|l|
+屏唐南街|Ping Tong Street South|l|2
+屏唐東街|Ping Tong Street East|l|
+屏唐西街|Ping Tong Street West|l|6
+屏富徑|Ping Fu Path|q|
+屏山南北路|Ping Shan Nam Pak Road|l|
+屏山竹林路|Ping Shan Chuk Lam Road|l|2
+屏山里|Ping Shan Lane|l|
+屏康里|Ping Hong Lane|l|
+屏廈徑|Ping Ha Path|l|4
+屏廈路|Ping Ha Road|l|75
+屏昌徑|Ping Cheong Path|l|
+屏會街|Ping Wui Street|l|16
+屏柏里|Ping Pak Lane|l|
+屏楊里|Ping Yeung Lane|l|
+屏業街|Ping Yip Street|l|
+屏福里|Ping Fuk Lane|l|2
+屏竹里|Ping Chuk Lane|l|2
+屏義路|Ping Yee Road|l|5
+屏興里|Ping Hing Lane|l|5
+屏葵路|Ping Kwai Road|l|13
+屏輝徑|Ping Fai Path|l|
+屏麗徑|Ping Lai Path|q|
+展濤徑|Ocean Panorama|d|2
+展貿徑|Trademart Drive|i|9
+屯仁街|Tuen Yan Street|k|
+屯利街|Tuen Lee Street|k|3
+屯匯街|Tuen Wui Street|k|11
+屯合街|Tuen Hop Street|k|2
+屯喜路|Tuen Hi Road|k|17
+屯安里|Tuen On Lane|k|2
+屯富路|Tuen Fu Road|k|2
+屯樂里|Tuen Lok Lane|k|4
+屯發路|Tuen Fat Road|k|11
+屯盛街|Tuen Shing Street|k|6
+屯義橋|Tuen Yee Bridge|k|
+屯義街|Tuen Yee Street|k|5
+屯興路|Tuen Hing Road|k|25
+屯貴路|Tuen Kwai Road|k|5
+屯門公路|Tuen Mun Road|k|99
+屯門公路|Tuen Mun Road|j|99
+屯門徑||k|3
+屯門徑 (九逕山段)||k|
+屯門徑 (彩虹欄段)||k|
+屯門徑 (獅子亭段)||k|
+屯門徑 (觀音山段)||k|
+屯門赤鱲角隧道公路|Tuen Mun Chek Lap Kok Tunnel Road|k|54
+屯門赤鱲角隧道公路|Tuen Mun Chek Lap Kok Tunnel Road|r|32
+屯門鄉事會路|Tuen Mun Heung Sze Wui Road|k|81
+屯門－赤鱲角隧道|Tuen Mun – Chek Lap Kok Tunnel|r|7
+屯隆街|Tuen Lung Street|k|2
+屯青里|Tuen Tsing Lane|k|6
+屯順街|Tuen Shun Street|k|2
+山下路|Shan Ha Road|l|3
+山光道|Shan Kwong Road|b|22
+山南路|Shan Nam Road|n|
+山咀村路|Shan Tsui Village Road|m|3
+山城徑|Villa Avenue|n|
+山塘路|Shan Tong Road|n|14
+山寮下路|Shan Liu Lower Road|o|
+山寮路|Shan Liu Road|n|3
+山尾街|Shan Mei Street|p|12
+山市街|Sands Street|a|6
+山明街|Shan Ming Street|d|
+山景徑|Shan King Trail|k|3
+山村徑|Village Path|p|
+山村臺|Village Terrace|b|4
+山村道|Village Road|b|14
+山東街|Shan Tung Street|l|4
+山東街|Shantung Street|e|14
+山林道|Hillwood Road|e|4
+山藏智叟脊||j|
+山西街|Shansi Street|g|
+山谷道|Valley Road|g|3
+山貝河東路|San Pui Ho East Road|l|
+山貝路|Shan Pui Road|l|2
+山賢路|Shan Yin Road|n|
+山道|Hill Road|a|16
+山道天橋|Hill Road Flyover|a|8
+山邊臺|Shan Pin Terrace|c|
+山邊路|Hill Side Road|r|3
+山頂道|Peak Road|a|18
+峰霞道|Fung Ha Road|c|12
+崇仁圍|Shung Yan Circuit|i|
+崇仁街|Shung Yan Street|i|3
+崇信街|Shung Shun Street|i|8
+崇和徑|Shung Wo Path|i|3
+崇基路|Chung Chi Road|p|7
+崇安街|Sung On Street|g|4
+崇山街|Shung Shan Street|i|3
+崇平街|Sung Ping Street|g|
+崇德圍|Shung Tak Wai|i|5
+崇德街|Shung Tak Street|n|
+崇德街|Sung Tak Street|b|5
+崇志街|Sung Chi Street|g|
+崇慶里|Sung Hing Lane|a|4
+崇文街|Tsung Man Street|d|2
+崇正路|Shung Ching Road|l|
+崇潔街|Sung Kit Street|g|
+崇耀街|Shung Yiu Street|i|5
+崇華街|Shung Wah Street|h|8
+崇賢里|Sung Yin Lane|b|3
+崇齡街|Shung Ling Street|h|4
+崎嶇易迷隱徑||c|
+崗背街|Kong Pui Street|p|14
+嵐霞路|Lam Ha Road|o|
+嶂上郊遊徑|Cheung Sheung Country Trail|n|3
+嶺光街|Ling Kwong Street|o|7
+嶼南道|South Lantau Road|r|53
+川龍家樂徑|Chuen Lung Family Walk|j|
+川龍林道|Chuen Lung Forest Track|j|2
+川龍街|Chuen Lung Street|j|9
+巡撫街|Tsun Fu Street|m|3
+巡遊道|Parade Place|j|
+工場路|Workshop Road|k|
+工場里|Workshop Lane|o|
+工廠街|Factory Street|c|15
+工業街|Kung Yip Street|q|
+左崖||p|
+巧明街|How Ming Street|i|18
+巧明里|How Ming Lane|i|5
+巧翔街|Hau Cheung Street|e|8
+巨石脊||l|
+差館上街|Upper Station Street|a|2
+差館里|Station Lane|g|5
+己連拿利|Glenealy|a|16
+巴丙頓道|Babington Path|a|9
+巴域街|Berwick Street|f|7
+巴富街|Perth Street|g|6
+巴恩大道|Bahans Avenue|l|
+巴維拉大道|Bevera Boulevard|l|
+巴色道|Basel Road|c|3
+巴芬道|Belfran Road|g|
+巴路士街|Burrows Street|b|8
+巷仔街|Hong Chai Street|m|
+市場街|See Cheung Street|o|2
+布力徑|Black's Link|b|5
+布力架街|Braga Circuit|g|5
+布思道|Boyce Road|b|2
+布朗街|Brown Street|b|3
+布格仔路|Po Kak Tsai Road|m|6
+布袋澳村路|Po Toi O Chuen Road|o|2
+帆船街|Yacht Street|b|3
+希慎道|Hysan Avenue|b|10
+希雲街|Haven Street|b|
+常健街|Sheung Kin Street|g|
+常和街|Sheung Wo Street|g|
+常安街|Sheung On Street|c|13
+常富街|Sheung Foo Street|g|18
+常寧路|Sheung Ning Road|o|14
+常平街|Sheung Ping Street|c|2
+常康街|Sheung Hong Street|g|
+常怡道|Sheung Yee Road|i|29
+常怡道天橋|Sheung Yee Road Flyover|i|3
+常悅道|Sheung Yuet Road|i|14
+常樂街|Sheung Lok Street|g|5
+常盛街|Sheung Shing Street|g|5
+常盛里|Sheung Shing Lane|g|2
+常茂街|Sheung Mau Street|c|3
+常達街|Sheung Tat Street|c|2
+帽東林道|Mo Tung Lam Path|j|
+干德道|Conduit Road|a|14
+干諾道中|Connaught Road Central|a|99
+干諾道西|Connaught Road West|a|99
+干諾道西天橋|Connaught Road West flyover|a|39
+平安橋||p|
+平安橋||o|
+平安路||o|
+平安里|Ping On Lane|n|2
+平定道|Ping Ting Road|h|
+平定道東|Ping Ting Road East|h|
+平成里|Ping Shing Lane|i|
+平樂徑|Ping Lok Path|l|
+平洲環島郊遊徑|Ping Chau Country Trail|n|6
+平瀾街|Ping Lan Street|d|2
+平田徑|Ping Tin Trail|i|2
+平田街|Ping Tin Street|i|6
+年明路|Nin Ming Road|n|8
+年春街|Nin Chun Street|o|2
+年華路|Nin Wah Road|n|15
+年豐路|Nin Fung Road|n|
+幸祥街|Hang Cheung Street|f|2
+幸福街|Fortune Street|f|
+幻想道|Fantasy Road|j|16
+庇利街|Bailey Street|g|12
+庇利金街|Pilkem Street|e|2
+庫爾大道|Chur Avenue|m|2
+庭和里|Ting Wo Lane|o|
+康健路|Hong Kin Road|o|7
+康利道|Hong Lee Road|i|
+康城徑|Rue de Cannes|l|
+康城路|Lohas Park Road|o|13
+康安街|Hong On Street|c|11
+康定徑|Hong Ting Path|o|
+康定路|Hong Ting Road|o|
+康富路|Hong Fu Road|o|2
+康寧道|Hong Ning Road|i|34
+康寶路|Hong Po Road|k|5
+康山|Kornhill|c|2
+康山道|Kornhill Road|c|7
+康山道天橋|Kornhill Road Flyover|c|14
+康平街|Hong Ping Street|c|2
+康年徑|Hong Nin Path|o|
+康強街|Hong Keung Street|h|4
+康德道|Hong Tak Road|i|3
+康愉街|Hong Yue Street|c|14
+康景街|Hong King Street|l|2
+康村路|Hong Tsuen Road|o|
+康柏徑|Hong Pak Path|c|3
+康柏橋|Hong Pak Bridge|c|
+康柏郊遊徑|Hong Pak Country Trail|c|11
+康業街|Hong Yip Street|l|17
+康榮徑|Hong Wing Path|e|2
+康樂園市中心徑|Town Centre Crescent|n|6
+康樂園第一街|Hong Lok Yuen First Street|n|
+康樂園第七街|Hong Lok Yuen Seventh Street|n|
+康樂園第三街|Hong Lok Yuen Third Street|n|
+康樂園第九街|Hong Lok Yuen Ninth Street|n|2
+康樂園第二十一街|Twenty-first Street|n|
+康樂園第二十七街|Hong Lok Yuen Twenty-seventh Street|n|
+康樂園第二十三街|Hong Lok Yuen Twenty-third Street|n|
+康樂園第二十二街|Hong Lok Yuen Twenty-second Street|n|
+康樂園第二十五街|Hong Lok Yuen Twenty-fifth Street|n|
+康樂園第二十八街|Hong Lok Yuen Twenty-eighth Street|n|
+康樂園第二十六街|Hong Lok Yuen Twenty-sixth Street|n|
+康樂園第二十四街|Hong Lok Yuen Twenty-fourth Street|n|
+康樂園第二十街|Twentieth Street|n|2
+康樂園第二街|Hong Lok Yuen Second Street|n|
+康樂園第五街|Hong Lok Yuen Fifth Street|n|5
+康樂園第八街|Hon Lok Yuen Eighth Street|n|
+康樂園第六街|Hong Lok Yuen Sixth Street|n|
+康樂園第十一街|Hong Lok Yuen Eleventh Street|n|
+康樂園第十七街|Seventeenth Street|n|
+康樂園第十九街|Ninteenth Street|n|
+康樂園第十二街|Hong Lok Yuen Twelfth Street|n|
+康樂園第十五街|Hong Lok Yuen Fifteenth Street|n|
+康樂園第十八街|Hong Lok Yuen Eighteenth Street|n|
+康樂園第十六街|Hong Lok Yuen Sixteenth Street|n|
+康樂園第十四街|Hong Lok Yuen Fourteenth Street|n|
+康樂園第十街|Hong Lok Yuen Tenth Street|n|4
+康樂園第四街|Hong Lok Yuen Fourth Street|n|2
+康樂園路|Hong Lok Yuen Road|n|16
+康樂廣場|Connaught Place|a|23
+康樂東路|Hong Lok Road East|n|4
+康樂街|Hong Lok Street|e|
+康樂西路|Hong Lok Road West|n|12
+康樂道|Amenity Road|r|
+康民街|Hong Man Street|c|6
+康泰徑|Hong Tai Path|e|3
+康盛街|Hong Shing Street|c|3
+康祥街|Hong Cheung Street|c|7
+康祥街;愛信道|Hong Cheung Street; Oi Shun Road|c|
+康福臺|Comfort Terrace|c|2
+康莊道|Hong Chong Road|e|35
+康輝路|Hong Fai Road|k|4
+康運徑|Hong Wan Path|e|3
+康達徑|Hong Tat Path|e|7
+庸園路|Yung Yuen Road|l|12
+廈尾路|Ha Mei Road|l|4
+廈村交匯處|Ha Tsuen Interchange|l|6
+廈村路|Ha Tsuen Road|l|3
+廈門街|Amoy Street|b|14
+廟井橫山徑||l|
+廟仔脊||l|
+廟崗街|Miu Kong Street|j|5
+廟東街|Miu Tung Street|c|
+廟街|Temple Street|e|10
+廠房路|Station Road|r|2
+廠景路|Studio Road|o|2
+廣利道|Kwong Lee Road|f|9
+廣善街|Kwong Sin Street|p|10
+廣場徑|Plaza Lane|r|2
+廣宏街|Kwong Wang Street|n|7
+廣成街|Kwong Shing Street|f|
+廣播道|Broadcast Drive|g|10
+廣東道|Canton Road|e|76
+廣榮里|Kwong Wing Lane|p|
+廣田街|Kwong Tin Street|k|3
+廣福坊|Kwong Fuk Square|n|3
+廣福道|Kwong Fuk Road|n|59
+廣福里|Kwong Fuk Lane|n|
+廣華街|Kwong Wa Street|e|2
+廣豐里|Kwong Fung Lane|a|
+廣進街|Kwong Chun Street|n|4
+延坪道|Yin Ping Road|f|4
+延文禮士道|Inverness Road|g|
+建國街|Kin Kwok Street|k|
+建基街|Kin Kei Street|k|
+建安街|Kin On Street|k|2
+建德街|Kin Tak Street|l|
+建新里|Kin San Lane|r|2
+建旺街|Kin Wong Street|k|
+建旺里|Kin Wong Lane|k|
+建明街|Kin Ming Street|j|
+建業徑|Kin Yip Path|l|2
+建業街|Kin Yip Street|l|
+建榮街|Kin Wing Street|k|
+建榮里|Kin Wing Lane|k|
+建樂街|Kin Lok Street|l|
+建泰街|Kin Tai Street|k|2
+建灣街|Kin Wan Street|e|9
+建發街|Kin Fat Street|k|4
+建發里|Kin Fat Lane|k|
+建盛里|Kin Shing Lane|k|3
+建群街|Kin Kwan Street|k|
+建翔街|Kin Cheung Street|l|
+建華街|Kin Wah Street|c|2
+建豐街|Kin Fung Circuit|k|3
+建隆街|Kin Lung Street|k|
+弓絃巷|Circular Pathway|a|
+張保仔古道||a|4
+張保仔路|Cheung Po Tsai Road|r|
+張志民郭潤好伉儷秀竹苑|Cheung Che Man and Kwok Yuen Ho Bamboo Court|e|
+強業街|Keung Yip Street|l|5
+弼街|Bute Street|e|26
+彌勒山郊遊徑|Nei Lak Shan Country Trail|r|7
+彌天棧道||n|
+彌敦道|Nathan Road|e|99
+彝倫街|Yi Lun Street|h|
+彩園路|Choi Yuen Road|m|26
+彩明街|Choi Ming Street|o|37
+彩暉街|Choi Fai Street|m|3
+彩榮路|Choi Wing Road|i|24
+彩榮里|Choi Wing Lane|i|4
+彩沙街|Choi Sha Street|p|6
+彩發街|Choi Fat Street|m|6
+彩盛里|Choi Shing Lane|i|5
+彩石道|Choi Shek Road|i|
+彩石里|Choi Shek Lane|i|3
+彩禧路|Choi Hei Road|i|6
+彩竹街|Choi Chuk Street|h|3
+彩興路|Choi Hing Road|i|14
+彩興道|Choi Hing Road|i|
+彩興里|Choi Hing Lane|i|3
+彩虹交匯處|Choi Hung Interchange|h|4
+彩虹徑|Rainbow Trail|n|
+彩虹道|Choi Hung Road|h|99
+彩蝶街|Choi Tip Street|n|11
+彩雀街|Larkspur Street|f|2
+彩雲道|Choi Wan Road|i|13
+彩霞道|Choi Ha Road|i|42
+彩順街|Choi Shun Street|m|2
+彩頤里|Choi Yee Lane|h|5
+彩鳳徑|Choi Fung Path|h|
+影業路|Ying Yip Road|o|13
+律倫街|Rutland Quadrant|g|5
+律打街|Rutter Street|a|
+後台里|Backstage Lane|j|
+徑|P8|c|
+徑仔排||l|
+徑口路|Keng Hau Road|p|3
+徑口里|Keng Hau Lane|p|2
+得利街|Tak Lee Street|p|3
+得基街|Tak Kei Street|p|2
+得寶街|Tak Po Street|p|5
+得怡街|Tak Yi Street|p|7
+得榮街|Tak Wing Street|p|8
+復康徑|Rehab Path|i|2
+德仁街|Tak Yan Street|b|3
+德厚街|Tak Hau Street|p|4
+德士古道|Texaco Road|j|51
+德士古道北|Texaco Road North|j|20
+德士古道天橋|Texaco Road Flyover|q|20
+德大徑|Tak Tai Path|q|
+德安街|Tak On Street|g|8
+德定街|Tak Ting Street|g|5
+德己立街|D'Aguilar Street|a|5
+德康街|Tak Hong Street|g|8
+德忌利士巷|Douglas Lane|a|
+德忌利士街|Douglas Street|a|4
+德成街|Tak Shing Street|e|4
+德政圍|Tak Ching Court|k|
+德昌街|Tak Cheong Street|e|3
+德昌里|Tak Cheong Lane|e|
+德星里|Tak Sing Lane|a|
+德業街|Tak Yip Street|l|19
+德民街|Tak Man Street|g|4
+德海街|Tak Hoi Street|j|
+德田街|Tak Tin Street|i|13
+德立街|Drake Street|a|20
+德興街|Tak Hing Street|e|
+德華街|Tak Wah Street|j|3
+德豐街|Tak Fung Street|g|23
+德輔道中|Des Voeux Road Central|a|76
+德輔道西|Des Voeux Road West|a|65
+德隆前街|Tak Lung Front Street|o|2
+德隆後街|Tak Lung Back Street|o|3
+德雲道|Devon Road|g|5
+德高道|Dakota Drive|g|5
+必列者士街|Bridges Street|a|5
+必嘉圍|Baker Court|g|
+必嘉街|Baker Street|g|8
+必發道|Bedford Road|e|5
+忌利文道|Craigmin Road|a|3
+志仁一里|Chi Yan First Lane|r|
+志仁街|Chi Yan Street|r|
+志仁里|Chi Yan Lane|r|
+志和街|Chi Wo Street|e|2
+志士達道|Chester Road|g|4
+志成里|Chi Shing Lane|b|
+志昂路|Chi Ngong Road|q|4
+志盛路|Chi Shing Road|o|
+志蓮道|Chi Lin Drive|h|4
+志輝徑|Chi Fai Path|o|
+忠信街|Chung Sun Street|g|2
+忠孝街|Chung Hau Street|g|19
+忠正街|Chung Ching Street|a|5
+忠民街|Chung Man Street|g|10
+忠義街|Chung Yee Street|g|
+忠賢里|Chung Yin Lane|o|
+快富街|Fife Street|e|18
+快景路|Fai King Road|m|2
+念祖街|Lim Cho Street|q|2
+思源梯|Si Yuan Stairs|p|
+思高路|Don Bosco Road|r|3
+怡南路|Yi Nam Road|d|8
+怡和街|Yee Wo Street|b|21
+怡康徑|Yi Hong Path|j|2
+怡康街|Yi Hong Street|j|12
+怡成坊|Yi Shing Square|p|2
+怡明徑|Yee Ming Path|o|
+怡景道|Yee King Road|b|4
+怡東路|Yi Tung Road|r|31
+怡樂徑|Yi Lok Path|j|4
+怡樂街|Yi Lok Street|j|10
+怡泰街|Yee Tai Street|c|
+怡盛街|Yee Shing Street|c|2
+怡盛里|Yee Shing Lane|c|
+怡豐街|Yee Fung Street|c|3
+怡雅路|Yi Nga Drive|d|2
+怡順街|Yee Shun Street|c|3
+急庇利街|Cleverly Street|a|11
+恆信街|Hang Shun Street|p|18
+恆健街|Hang Kin Street|p|
+恆光街|Hang Kwong Street|p|4
+恆城街|Hang Shing Street|p|3
+恆安街|Hang On Street|i|
+恆富街|Hang Fu Street|k|16
+恆康街|Hang Hong Street|p|32
+恆明街|Hang Ming Street|p|6
+恆智街|Hang Chi Street|p|
+恆業街|Hang Yip Street|i|6
+恆樂里|Hang Lok Lane|p|2
+恆泰路|Hang Tai Road|p|28
+恆耀街|Hang Yiu Street|p|
+恆貴街|Hang Kwai Street|k|3
+恆輝街|Hang Fai Street|p|8
+恆錦街|Hang Kam Street|p|11
+恒德街|Hang Tak Street|p|3
+恒柏道|Humbert Street|f|
+恒管廣場|HSMC Square|p|
+恩平道|Yun Ping Road|b|11
+悅海街|Yuet Hoi Street|d|4
+悠安街|Yau On Street|p|5
+悠定街|Yau Ting Street|p|2
+悠麗路|Yau Lai Road|j|7
+情人路|Sweetheart Path|p|
+惇裕路|Tun Yu Road|l|6
+惠亨街|Wai Hang Street|c|4
+惠安街|Wai On Street|e|5
+惠東路|Wai Tung Road|r|6
+惠民路|Wai Man Road|o|4
+惠福道|Welfare Road|d|
+惠華街|Wai Wah Street|h|8
+惠風街|Wai Fung Street|d|2
+愉峰道|Discovery Peak Road|r|5
+愉景山道|Discovery Valley Road|r|9
+愉景灣橫山徑||r|4
+愉景灣道|Discovery Bay Road|r|25
+愉景灣隧道|Discovery Bay Tunnel|r|
+愉景街|Yue King Street|r|
+愛丁堡廣場|Edinburgh Place|a|21
+愛信道|Oi Shun Road|c|26
+愛勇街|Oi Yung Street|k|
+愛勤道|Oi Kan Road|c|4
+愛德街|Oi Tak Street|c|3
+愛德里|Oi Tak Lane|k|
+愛明里|Oi Ming Lane|k|4
+愛晨徑|Oi Sen Path|g|4
+愛景街|Oi King Street|g|2
+愛民街|Ngoi Man Street|c|5
+愛琴道|Boulevard de Mer|n|
+愛禮街|Oi Lai Street|c|6
+愛禮里|Oi Lai Lane|k|
+愛秩序灣道|Aldrich Bay Road|c|17
+愛秩序街|Aldrich Street|c|6
+愛群道|Oi Kwan Road|b|5
+愛義街|Oi Yee Street|c|4
+愛賢街|Oi Yin Street|c|10
+感恩路||l|
+慈沙古道||p|6
+慈航路||r|3
+慈華里|Tsz Wah Lane|h|
+慈觀古道||h|3
+慈雲山道|Tsz Wan Shan Road|h|15
+慕禮道|Moray Road|g|
+慧翠道|Wai Tsui Crescent|c|2
+慶平路|Hing Ping Road|k|
+慶徑石路|Hing Keng Shek Road|o|3
+慶東街|Hing Tung Street|r|7
+慶田街|Hing Tin Street|i|12
+慶雲街|Hing Wan Street|b|3
+懷仁街|Wai Yan Street|n|2
+懷善街|Wai Shin Street|n|
+懷德里|Wai Tak Lane|a|
+懷惠道|Wai Wai Road|f|
+懷義街|Wai Yi Street|n|
+成全路|Shing Chuen Road|p|6
+成和坊|Sing Woo Crescent|b|3
+成和道|Sing Woo Road|b|24
+成安街|Shing On Street|c|3
+成安里|Shing On Lane|c|
+成業街|Shing Yip Street|i|6
+成興街|Shing Hing Street|p|
+成運路|Shing Wan Road|p|8
+成都道|Chengtu Road|d|3
+戲院街|Hei Yuen Street|n|
+戲院里|Theatre Lane|a|2
+戴亞街|Dyer Avenue|g|9
+扎山道|Jat's Incline|h|3
+打比道|Derby Road|g|2
+打版里|Da Ban Lane|i|
+打磚坪街|Ta Chuen Ping Street|q|3
+打蠔墩路|Ta Ho Tun Road|o|
+打鐵屻三塔脊||n|
+打鐵屻脊||n|
+打鼓嶺道|Tak Ku Ling Road|g|3
+扶輪公園自然教育徑|Rotary Park Nature Trail|j|
+批發市場街|Wholesale Market Street|f|
+承佑街|Shing Yau Street|g|5
+承啟道|Shing Kai Road|g|81
+承啟道迴旋處|Shing Kai Road Roundabout|g|7
+承富里|Shing Fu Lane|g|
+承恩里|Shing Yan Lane|g|2
+承昌道|Shing Cheong Road|g|26
+承景街|Shing King Street|g|5
+承裕里|Shing Yu Lane|g|
+承豐道|Shing Fung Road|g|74
+承豐里|Shing Fung Lane|g|4
+担杆山交匯處|Tam Kon Shan Interchange|q|18
+担杆山路|Tam Kon Shan Road|q|29
+担杆莆街|Tam Kon Po Street|p|4
+担水徑脊||n|3
+担竿洲路|Tam Kon Chau Road|l|4
+拐李脊||n|3
+拔子窩街|Pat Tsz Wo Street|p|
+拱橋|Arched Bridge|p|
+拾牛湖頭脊||m|2
+挪亞方舟入口廣場|Noah's Ark Entrance Plaza|j|
+振強路||l|
+振業路||l|
+振榮街|Chun Wing Street|e|3
+振翅里北|Chun Chi Lane North|g|
+振翅里南|Chun Chi Lane South|g|2
+振興第一街||l|
+振興第三街||l|
+振興第二街||l|
+振興第五街||l|
+振興第六街||l|
+振興第四街||l|
+振興路|Chun Hing Road|l|
+振華道|Chun Wah Road|i|12
+捷船街|Schooner Street|b|
+掃管埔路|So Kwun Po Road|m|19
+掃管笏村路|So Kwun Wat Tsuen Road|k|4
+掃管笏路|So Kwun Wat Road|k|33
+排廠路|Pai Chong Road|r|
+排煤機道|Stacker Road|r|
+排頭街|Pai Tau Street|p|6
+接駁小路||n|
+插桅杆脊||p|4
+插桅杆街|Chap Wai Kon Street|p|22
+揚帆里北|Yeung Fan Lane North|g|
+揚帆里南|Yeung Fan Lane South|g|
+摩利臣街|Morrison Street|a|20
+摩利臣街行人天橋|Morrison Street footbridge|a|
+摩地道|Mody Road|e|2
+摩星嶺之友徑|Friends of Mount Davis Hiking Path|a|4
+摩星嶺之友徑 / 摩星嶺獅子會徑||a|2
+摩星嶺徑|Mount Davis Path|a|6
+摩星嶺道|Mount Davis Road|a|18
+摩理臣山道|Morrison Hill Road|b|46
+摩羅上街|Upper Lascar Row|a|2
+摩羅下街|Lower Lascar Row|a|2
+摩羅廟交加街|Mosque Junction|a|3
+摩羅廟街|Mosque Street|a|11
+摩頓臺|Moreton Terrace|b|6
+撲樹崖棧道||n|
+擊壤路|Kik Yeung Road|l|4
+操場|Playground|f|
+擎天徑|Pillar Path|l|
+擴業街|Kwong Yip Street|l|10
+擺窰脊||o|
+擺花街|Lyndhurst Terrace|a|2
+攀桂里|Pan Kwai Lane|a|
+攸壆路|Yau Pok Road|l|6
+攸田東路|Yau Tin East Road|l|4
+攸田西路|Yau Tin West Road|l|5
+救世軍街|Salvation Army Street|b|2
+教堂街|Church Street|c|
+教堂路|Chapel Road|p|
+教育路|Kau Yuk Road|l|12
+教育路|Kau Yuk Road|r|
+散石灣北路|San Shek Wan North Road|k|
+散石灣橫山徑||k|3
+散石灣路|San Shek Wan Road|k|7
+敦和里|Tun Wo Lane|a|2
+敬德街|King Tak Street|g|
+敬業街|King Yip Street|i|6
+敬業里|King Yip Lane|i|
+敬民街|King Man Street|o|
+敬祖路|King Cho Road|q|4
+敬誠街|Keswick Street|b|3
+敬賢里|King Yin Lane|o|3
+數碼港道|Cyberport Road|d|28
+文化廣場|Cultural Plaza|e|
+文化廣場|Culture Plaza|a|
+文化道|Cultural Drive|e|10
+文匯街|Man Wui Street|e|6
+文咸東街|Bonham Strand|a|22
+文咸西街|Bonham Strand West|a|3
+文恆街|Man Hang Street|p|
+文成街|Man Sing Street|e|3
+文昌街|Man Cheong Street|e|8
+文明里|Man Ming Lane|e|9
+文曲里|Man Kuk Lane|o|3
+文東路|Man Tung Road|r|24
+文林路|Man Lam Road|p|4
+文發街|Man Fat Street|f|
+文福道|Man Fuk Road|g|6
+文禮路|Man Lai Road|p|5
+文興里|Man Hing Lane|a|
+文苑街|Man Yuen Street|e|2
+文英街|Man Ying Street|e|
+文華里|Man Wa Lane|a|4
+文蔚街|Man Wai Street|e|
+文藝道||g|3
+文質路|Man Chat Road|k|
+文輝道|Mansfield Road|a|
+文運道|Man Wan Road|g|3
+文錦渡路|Man Kam To Road|m|25
+文順巷|Man Shun Lane|r|
+料壆路|Liu Pok Road|m|
+斧山道|Hammer Hill Road|h|25
+斬頸洲峽道||n|
+新亞坊|New Asia Circle|p|6
+新亞路|New Asia Road|p|
+新健街|San Kin Street|m|
+新利街|San Lee Street|i|4
+新力街|San Lik Street|k|
+新功街|San Kung Street|m|
+新勤街|San Kan Street|m|
+新北社街|San Pak She Street|r|
+新合里|San Hop Lane|k|3
+新和里|San Wo Lane|k|3
+新圍仔路|San Wai Tsai Road|n|5
+新圍街|San Wai Street|g|
+新基橋|Sun Ki Bridge|r|
+新基街|Sun Ki Street|r|3
+新填地街|Reclamation Street|e|39
+新墟徑|San Hui Path|k|
+新娘潭自然教育徑|Bride's Pool Nature Trail|m|3
+新娘潭至烏蛟騰官方山徑|Bride's Pool - Wu Kau Tang official trail|m|2
+新娘潭至照鏡潭官方山徑|Bride's Pool - Mirror Pool official trail|m|
+新娘潭路|Bride's Pool Road|m|14
+新娘潭路|Bride's Pool Road|n|4
+新安街|San On Street|k|2
+新安街|Sun On Street|c|
+新寧道|Sunning Road|b|
+新寶街|San Po Street|m|
+新屋嶺第一巷|San Uk Ling 1st Lane|m|
+新屋嶺第七巷|San Uk Ling 7th Lane|m|
+新屋嶺第三巷|San Uk Ling 3rd Lane|m|
+新屋嶺第二巷|San Uk Ling 2nd Lane|m|
+新屋嶺第五巷|San Uk Ling 5th Lane|m|
+新屋嶺第六巷|San Uk Ling 6th Lane|m|
+新屋嶺第四巷|San Uk Ling 4th Lane|m|
+新山道|San Shan Road|g|20
+新市街|San Shi Street|d|
+新平街|San Ping Circuit|k|3
+新康街|San Hong Street|m|3
+新廈街|San Ha Street|c|2
+新慶路|San Hing Road|k|2
+新成街|Sun Sing Street|c|4
+新成路|San Shing Avenue|m|
+新會道|Sun Wui Road|b|4
+新村街|San Tsuen Street|j|2
+新村街|Sun Chun Street|b|9
+新柳街|San Lau Street|g|7
+新業街|Sun Yip Street|c|12
+新榮街|San Wing Street|m|
+新樂街|San Lok Street|m|
+新樓街|San Lau Street|m|
+新深路|San Sham Road|l|42
+新清水灣道|New Clear Water Bay Road|i|73
+新潭路|San Tam Road|l|18
+新灰街|San Fui Street|l|
+新田交匯處|San Tin Interchange|l|10
+新田公路|San Tin Highway|l|48
+新田村路|San Tin Tsuen Road|l|
+新發街|San Fat Street|m|
+新益里|San Yick Lane|k|
+新相思林徑||j|
+新碼頭街|San Ma Tau Street|g|16
+新祥街|San Cheung Street|m|
+新福路|San Fuk Road|k|2
+新秀街|San Sau Street|k|2
+新興後街|San Hing Back Street|r|
+新興海傍街|San Hing Praya Street|r|
+新興街|San Hing Street|r|
+新華安里|San Wa On Lane|n|2
+新華里|San Wah Lane|k|
+新葵街|San Kwai Street|q|2
+新蒲崗交匯處|San Po Kong Interchange|h|4
+新街|New Street|a|4
+新街市街|New Market Street|a|4
+新街市里|San Kan Shi Lane|r|
+新西貢公路|New Hiram's Highway|o|20
+新豐路|San Fung Avenue|m|16
+新財街|San Tsoi Street|m|2
+新賤橋|New Engineering Bridge|p|
+新起村街|San Hi Tsuen Street|l|12
+新運路|San Wan Road|m|55
+新運里|San Wan Lane|m|
+新達里|San Tat Lane|k|2
+新錫路|San Sik Road|l|
+新青街|San Tsing Street|k|
+斷橋|Broken bridge|p|2
+方樹泉廊|Fong Shu Chuen Promenade|o|
+施他佛道|Stafford Road|g|
+施勳道|Severn Road|a|3
+施弼街|Shepherd Street|b|3
+日內瓦大道南|Geneva South Avenue|m|
+日內瓦大道東|Geneva East Avenue|m|
+日出大道|Sunrise Boulevard|o|6
+日善街|Yat Sin Street|b|6
+日富里|Yat Fu Lane|a|
+日新街|Yat San Street|l|
+日落脊|Sunset Ridge|h|2
+日葵徑|Sunflower Path|l|
+日街|Sun Street|b|
+早禾路|Tso Wo Road|o|
+旭日街|Yuk Yat Street|g|4
+旭昇道|Yuk Sing Road|j|4
+旭龢道|Kotewall Road|a|7
+旺堤街|Wong Tai Street|e|2
+旺角道|Mong Kok Road|e|50
+旺賢街|Wong Yin Street|k|7
+昂坪360救援徑|Ngong Ping 360 Rescue Trail|r|2
+昂平路|Ngong Ping Road|r|8
+昂磡路|Ngong Hom Road|j|
+昂船洲大橋|Stonecutters Bridge|q|11
+昂船路|Ngong Shung Road|f|9
+昂運路|Ngong Wan Road|q|6
+昃臣道|Jackson Road|a|12
+昇平街|Shing Ping Street|b|
+昇昌里|Shing Cheong Lane|r|
+昌新里|Cheong San Lane|f|6
+昌明街|Cheong Ming Street|b|
+昌榮路|Cheung Wing Road|q|25
+昌泰街|Cheong Tai Street|j|
+昌盛徑|Cheong Shing Path|l|3
+昌華街|Cheung Wah Street|f|3
+明仁里|Ming Yan Lane|b|
+明倫街|Ming Lun Street|g|3
+明園西街|Ming Yuen Western Street|c|3
+明安街|Ming On Street|g|
+明智街|Ming Chi Street|i|
+明暉路|Ming Fai Road|r|4
+明翠徑|Parkridge Crescent|r|2
+明蔚徑|Parkland Drive|r|
+明藝街|Ming Ngai Street|k|
+明趣街|Ming Tsui Street|c|
+星光大道|Avenue of Stars|e|
+星街|Star Street|b|4
+映河路|Ying Ho Road|l|2
+春勝街|Chun Shing Street|b|
+春園街|Spring Garden Lane|b|14
+春暉臺|Chun Fai Terrace|b|
+春暉道|Chun Fai Road|b|4
+春田街|Chun Tin Street|g|
+春秧街|Chun Yeung Street|c|4
+昭信路|Chiu Shun Road|o|11
+昭隆街|Chiu Lung Street|a|3
+時光隧道|Time Tunnel|a|
+晉源街|Tsun Yuen Street|b|2
+晏架街|Anchor Street|e|13
+晏頓街|Anton Street|b|3
+普仁街|Po Yan Street|a|4
+普善街|Po Shin Street|b|
+普慶坊|Po Hing Fong|a|2
+普樂道|Pollock's Path|a|
+普樂里|Bullock Lane|b|3
+普渡橋||r|
+普照路|Po Chiu Road|i|3
+普益街|Po Yick Street|n|6
+普益里|Po Yick Lane|n|
+普義街|Po Yee Street|a|
+普通道|Po Tung Road|o|6
+普門路|Universal Gate Road|n|
+景光街|King Kwong Street|b|4
+景峰徑|King Fung Path|k|4
+景嶺路|King Ling Road|o|26
+景康街|King Hong Street|h|2
+景新徑|King San Path|k|
+景明道|King Ming Road|b|
+景星街|King Sing Street|b|3
+景泰街|King Tai Street|h|7
+景福街|King Fuk Street|h|11
+景秀里|King Sau Lane|k|
+景荔徑|King Lai Path|f|7
+景隆街|Cannon Street|b|5
+景雲街|King Wan Street|g|
+景雲街休閒小徑|King Wan Street Leisure Path|g|
+晴沙徑|Beach Walk|d|2
+智昌路|Chi Cheong Road|m|4
+智明街|Chi Ming Street|m|3
+智晴徑|Chi Track|g|
+智田街|Chi TIn Street|i|11
+智芳街|Che Fong Street|q|
+智賢里|Chi Yin Lane|m|
+智順里|Chi Shun Lane|m|6
+暉明路|Fai Ming Road|m|4
+暢匯路|Cheong Wui Road|r|
+暢旺路|Cheong Wong Road|r|3
+暢景路|Cheong King Road|r|2
+暢業路|Cheong Yip Road|r|5
+暢榮路|Cheong Wing Road|r|
+暢興路|Cheong Hing Road|r|7
+暢航路|Cheong Hong Road|r|10
+暢行道|Cheong Hang Road|g|4
+暢行里|Cheong Hang Lane|g|
+暢通道|Cheong Tung Road|g|17
+暢通道南|Cheong Tung Road South|e|9
+暢連路|Cheong Lin Road|r|38
+暢運道|Cheong Wan Road|e|40
+暢達路|Cheong Tat Road|r|32
+暢順路|Cheong Shun Road|r|16
+曉光街|Hiu Kwong Street|i|40
+曉明街|Hiu Ming Street|i|
+曉波徑|Hiu Po Path|o|
+曉翠街|Hiu Tsui Street|c|7
+曉育徑|Hiu Yuk Path|i|3
+曉運路|Hiu Wan Road|n|7
+曲橋|Crooked Bridge|p|
+曲街|Cooke Street|g|
+書局街|Shu Kuk Street|c|7
+書院道|College Road|g|
+書館街|School Street|b|4
+曹公坊|Tso Kung Square|j|3
+曹公街|Tso Kung Street|j|5
+曾嘴路|Tsang Tsui Road|k|
+會所街|Club Street|a|3
+會議道|Convention Avenue|b|13
+月園街|Yuet Yuen Street|c|
+月明廣場|Yuet Ming Plaza|a|
+月桂徑|Osmanthus Path|l|
+月華街|Yuet Wah Street|i|10
+月華街行人連接系統|Yuet Wah Street Pedestrian Linkage|i|3
+月街|Moon Street|b|
+月輪街|Yuet Lun Street|f|11
+有信街|Yau Shun Street|i|3
+有康街|Yau Hong Street|i|5
+有蓋操場|Covered Playground|f|
+朗和路|Long Wo Road|l|8
+朗天路|Long Tin Road|l|45
+朗屏路|Long Ping Road|l|47
+朗德道|Rhondda Road|g|
+朗成路|Long Shing Road|l|
+朗日路|Long Yat Road|l|30
+朗明街|Long Ming Street|l|5
+朗暉路|Long Fai Road|l|
+朗月街|Long Yuet Street|g|3
+朗業街|Long Yip Street|l|24
+朗樂路|Long Lok Road|l|9
+朗欣路|Long Yan Road|j|6
+朗河路|Long Ho Road|l|3
+朗漢路|Long Hon Road|l|2
+朗藝徑|Long Ngai Path|l|
+朗風街|Long Fung Street|l|3
+望后脊||k|2
+望榮街|Mong Wing Street|k|2
+望發街|Mong Fat Street|k|3
+望達街|Mong Tat Street|k|3
+望隆街|Mong Lung Street|c|13
+朝光街|Chiu Kwong Street|a|7
+朝暉徑|Headland Drive|r|5
+朝暉路|Dawn Drive|l|
+木廠街|Mok Cheong Street|g|17
+木星街|Jupiter Street|b|3
+木棉山路|Muk Min Shan Road|o|
+杉樹街|Pine Street|e|
+李寶龍路|Li Po Lung Path|a|4
+李節街|Li Chit Street|b|6
+李陞街|Li Sing Street|a|3
+杏林街|Heng Lam Street|h|2
+村南道|Tsuen Nam Road|p|17
+杜老詓道|Tonnochy Road|b|2
+杜老誌道|Tonnochy Road|b|27
+杜雲里|To Wan Lane|c|
+杯渡路|Pui To Road|k|65
+東九龍走廊|East Kowloon Corridor|g|10
+東京街|Tonkin Street|f|34
+東京街西|Tonkin Street West|f|14
+東來里|Tung Loi Lane|a|2
+東健道|Tung Kin Road|c|
+東光道|Tung Kwong Road|h|3
+東利道|Tung Lei Road|h|
+東勝道|Tung Sing Road|d|6
+東匯路|Tung Wui Road|l|27
+東區海底隧道|Eastern Harbour Crossing|c|9
+東區海底隧道|Eastern Harbour Crossing|i|43
+東區走廊|Island Eastern Corridor|c|99
+東區走廊|Island Eastern Corridor|b|21
+東喜道|Tung Hei Road|c|27
+東堤|East Embankment|c|
+東安街|Tung On Street|e|
+東寶庭道|Dumbarton Road|g|3
+東山徑|East Mount Path|d|
+東山臺|Tung Shan Terrace|b|
+東岸板道|East Coast Boardwalk|c|24
+東岸路|East Coast Road|r|77
+東提北路|Beach Road (North)|r|8
+東方街|Tung Fong Street|e|2
+東旺道|Tung Wong Road|c|2
+東昌街|Tung Cheong Street|n|20
+東林台|Tung Lam Terrace|j|
+東梅古道|Tung Mui Ancient Trail|r|28
+東榮路|Tung Wing Road|r|8
+東橋路|East Bridge Road|r|
+東正道|Tung Tsing Road|g|2
+東永安路|Tung Wing On Road|l|
+東沙島街|Pratas Street|f|10
+東泰里|Tung Tai Lane|h|2
+東洋山橫山徑||o|
+東涌東交匯處|Tung Chung Eastern Interchange|r|14
+東涌東海濱長廊|Tung Chung East Promenade|r|
+東涌沿海行人步道|Tung Chung Coastal Pedestrian Access|r|
+東涌海濱路|Tung Chung Waterfront Road|r|43
+東涌道|Tung Chung Road|r|48
+東涌道北|Tung Chung Road North|r|3
+東源街|Tung Yuen Street|i|5
+東澳古道|Tung-O Ancient Trail|r|12
+東灣路|Tung Wan Road|r|
+東灣頭路|Tung Wan Tau Road|r|2
+東狗牙嶺|East Kau Nga Ling|r|3
+東發道|Tung Fat Road|h|3
+東碼頭道|East Wharf Road|r|
+東籬徑|Tung Lei Path|k|
+東翼路|East Wing Walk|d|
+東耀路|Tung Yiu Road|r|7
+東興里|Tung Hing Lane|a|
+東興里行人天橋|Tung Hing Lane Footbridge|a|2
+東莞街|Tung Kun Street|e|
+東街|Tung Street|a|3
+東角道|East Point Road|b|7
+東路|Eastern Road|k|5
+東輝路|Tung Fai Road|r|24
+東邊街|Eastern Street|a|24
+東邊街北|Eastern Street North|a|11
+東院道|Eastern Hospital Road|b|15
+東隆道|Tung Lung Road|h|7
+東頭圍新村一巷|Tung Tau Wai San Tsuen 1St Lane|l|
+東頭圍新村三巷|Tung Tau Wai San Tsuen 3Rd Lane|l|
+東頭圍新村二巷|Tung Tau Wai San Tsuen 2Nd Lane|l|
+東頭圍新村四巷|Tung Tau Wai San Tsuen 4Th Lane|l|
+東頭村道|Tung Tau Tsuen Road|h|10
+東頭灣徑|Tung Tau Wan Drive|d|
+東頭灣道|Tung Tau Wan Road|d|12
+東頭灣里|Tung Tau Wan Lane|d|
+松仁路|Chung Yan Road|r|16
+松北路|Pine Path North|h|
+松南路|Pine Path South|h|
+松山道|Pine Tree Hill Road|e|
+松嶺路|Chung Ling Road|p|5
+松嶺里|Chung Ling Lane|p|4
+松慧街|Chung Wai Street|r|3
+松東路|Pine Path East|h|
+松林廢堡歷史徑|Pinewood Battery Heritage Trail|a|5
+松柏徑|Cedar Drive|d|2
+松柏路|Chung Pak Road|p|5
+松樹嶺脊||n|2
+松樹徑||j|
+松樹街|Fir Street|e|5
+松滿路|Chung Mun Road|r|5
+松濤南路|Pinery Road South|l|
+松濤東路|Pinery Road East|l|
+松濤西路|Pinery Road West|l|
+松秀東街|Tsung Sau Lane East|a|2
+松秀西街|Tsung Sau Lane West|a|3
+松菊徑|Chung Kuk Path|m|
+松逸街|Chung Yat Street|r|2
+松頭下路|Tsung Tau Ha Road|p|13
+松齡徑|Chung Ling Path|k|
+林士街|Rumsey Street|a|13
+林士街天橋|Rumsey Street Flyover|a|10
+林大輝廣場|Lam Tai Fai Amphitheatre|e|
+林安坊|Lam On Fong|c|
+林村鄉公所路|Lam Tsuen Heung Kung Sho Road|n|4
+林海徑|Lucca Avenue|n|
+林盛路|Lam Shing Road|o|2
+林肯道|Lincoln Road|g|2
+林錦公路|Lam Kam Road|l|3
+林錦公路|Lam Kam Road|n|29
+林錦公路交匯處|Lam Kam Road Interchange|n|20
+柏傑路|Parker Avenue|b|
+柏壽路|Pak Sau Road|m|
+柏寧路|Park Gate|a|
+柏暉徑|Pacific Place Drive|a|6
+柏架山上引水道|Mount Parker Upper Catchwater|c|2
+柏架山下引水道|Mount Parker Lower Catchwater|c|13
+柏架山吊車徑|Mount Parker Cable Car Trail|c|4
+柏架山橫山徑|Mount Parker Contour Trail|c|2
+柏架山道|Mount Parker Road|d|4
+柏架山道|Mount Parker Road|c|13
+柏架東脊||c|
+柏樹街|Cedar Street|e|2
+柏濤徑|Pak To Avenue|o|
+柏蕙里|Pak Wai Lane|m|
+柏道|Park Road|a|15
+染布房街|Yim Po Fong Street|e|26
+柯士甸山道|Mount Austin Road|a|4
+柯士甸路|Austin Avenue|e|7
+柯士甸道|Austin Road|e|37
+柯士甸道西|Austin Road West|e|62
+柯布連道|O'Brien Road|b|14
+柳樹徑|Willow Path|l|
+柳樹街|Willow Street|e|3
+柴灣角街|Chai Wan Kok Street|j|4
+柴灣道|Chai Wan Road|c|78
+校友徑|Alumni Trail|p|
+校園徑|Hau Yuen Path|c|4
+栢欣大道|Palm Canyon Drive|l|7
+根德道|Kent Road|g|4
+格仔山環山小徑||g|2
+桂地新村路|Kwei Tei San Chuen Road|p|
+桂地街|Kwei Tei Street|p|6
+桂成里|Kwai Sing Lane|b|
+桂林街|Kweilin Street|f|13
+桂花徑|Laurel Path|l|
+桂芳街|Kwai Fong Street|b|2
+桂香街|Kwai Heung Street|a|2
+桃勵路|To Lai Road|k|
+桃李臺|To Li Terrace|a|
+桃源街|To Yuen Street|f|8
+梁盛路|Leung Shing Road|l|
+梁省德小徑||n|2
+梁輝臺|Leung Fai Terrace|a|
+梅坳古道|Mui Au Ancient Trail|m|
+梅子林路|Mui Tsz Lam Road|p|11
+梅樹坑路|Mui Shu Hang Road|n|3
+梅窩海濱長廊|Mui Wo waterfront promenade|r|2
+梅窩涌口街|Mui Wo Chung Hau Street|r|
+梅窩碼頭路|Mui Wo Ferry Pier Road|r|22
+梅窩鄉事會路|Mui Wo Rural Committee Road|r|7
+梅花古道|Mui Fa Ancient Trail|p|14
+梅芳街|Mui Fong Street|a|
+梅道|May Road|a|12
+梅馨街|Mui Hing Street|b|
+梧桐石澗徑||n|5
+梨木道|Lei Muk Road|q|23
+梨樹路|Lei Shu Road|j|15
+梨貝街|Lei Pui Street|q|3
+梭椏道|Soares Avenue|g|4
+梳士巴利道|Salisbury Road|e|99
+梳士巴利道隧道|Salisbury Road Underpass|e|7
+棉登徑|Minden Avenue|e|2
+棉花路|Cotton Path|b|3
+棕樹街|Palm Street|e|4
+棕櫚徑|Palm Drive|m|
+棕櫚徑|Palm Drive|d|5
+棗梨雅道|Julia Avenue|g|
+棟樑路|Tung Leung Road|n|6
+棟樑里|Tung Leung Lane|n|4
+棠蔭街|Tong Yam Street|f|6
+森麻實徑|Somerset Path|m|
+森麻實道|Somerset Road|g|2
+楊屋道|Yeung Uk Road|j|79
+楊景路|Yeung King Road|k|3
+楊柳徑|Willow Drive|m|2
+楊青路|Yeung Tsing Road|k|3
+楓樹窩路|Fung Shue Wo Road|q|31
+楓樹街|Maple Street|e|10
+楓香路|Sweet Gum Road|l|3
+業勤街|Yip Kan Street|d|5
+業和街|Yip Wo Street|m|6
+業成街|Yip Shing Street|q|3
+業旺路|Yip Wong Road|k|9
+業暢街|Yip Cheong Street|m|2
+業發街|Yip Fat Street|d|8
+業興街|Yip Hing Street|d|
+業豐街|Yip Fung Street|m|2
+榆樹街|Elm Street|e|
+榕北走廊||n|7
+榕北走廊||o|8
+榕樹灣大街|Yung Shue Wan Main Street|r|3
+榕樹灣廣場路|Yung Shue Wan Plaza Road|r|
+榕樹灣後街|Yung Shue Wan Back Street|r|3
+榕翠徑|Ficus Path|l|
+榮光街|Wing Kwong Street|g|
+榮業街|Wing Yip Street|i|6
+榮欣路|Wing Yan Road|j|2
+榮池徑|Wing Chi Path|h|
+榮發里|Wing Fat Lane|k|
+榮祖街|Wing Cho Street|q|2
+榮芳路|Wing Fong Road|q|6
+榮華臺|Wing Wa Terrace|a|
+榮華里|Wing Wah Lane|a|2
+槐樹街|Ash Street|e|2
+槳活道|Broadwood Road|b|
+樂信徑|Lok Shun Path|p|13
+樂古道|Lok Ku Road|a|
+樂和街|Lok Wo Street|m|
+樂善美道|Rosmead Road|a|
+樂善道|Lok Sin Road|h|8
+樂園南入口道|South Gate Parkway|r|5
+樂園大門道|Main Gateway|r|
+樂園徑|Lok Yuen Path|p|
+樂坪街|Lok Peng Street|r|
+樂城街|Lok Shing Street|p|5
+樂天街|Lok Tin Street|m|
+樂怡街|Lok Yi Street|k|3
+樂慶里|Lok Hing Lane|a|
+樂景臺|Happy View Terrace|b|2
+樂景街|Lok King Street|p|19
+樂東街|Lok Tung Street|m|6
+樂林路|Lok Lam Road|p|8
+樂楓徑|Lok Fung Path|p|
+樂業路|Lok Yip Road|m|10
+樂民道|Lok Man Road|c|2
+樂活道|Broadwood Road|b|22
+樂濤街|Lok To Street|k|
+樂禮街|Rodney Street|a|10
+樂群街|Lok Kwan Street|e|
+樂翠街|Lok Chui Street|k|7
+樂華街|Lok Wah Street|h|
+樂華邨通道|Lok Wah Estate access road|i|4
+樂葵徑|Lok Kwai Path|p|
+樂蓮徑|Lok Lin Path|p|5
+樂道|Lock Road|e|
+樂霞坊|Lok Ha Square|p|
+樂鳴街|Lok Ming Street|m|5
+樓梯臺|Ladder Street Terrace|a|2
+樓梯街|Ladder Street|a|9
+樟大路|Cheung Tai Road|n|
+樟樹灘路|Cheung Shue Tan Road|n|10
+模範里|Model Lane|c|5
+樹帶棧道||n|
+橋下路|Kiu Ha Road|p|3
+橋咀洲地質步道|Sharp Island Geo Trail|o|3
+橋咀郊遊徑|Sharp Island Country Trail|o|7
+橋壽徑|Kiu Sau Path|l|
+橋山橋|Kiu Shan Bridge|m|
+橋德徑|Kiu Tak Path|l|
+橋旺街|Kiu Wong Street|l|9
+橋昌路|Kiu Cheung Road|l|7
+橋樂坊|Kiu Lok Square|l|3
+橋洪路|Kiu Hung Road|l|2
+橋發街|Kiu Fat Street|l|4
+橋盛街|Kiu Shing Street|l|
+橋頭機槍堡脊||l|3
+橋頭路|Kiu Tau Road|m|
+橙花路|Chang Fa Avenue|h|
+機利士北路|Gillies Avenue North|g|4
+機利士南路|Gillies Avenue South|g|12
+機利文新街|Gilman's Bazaar|a|
+機利文街|Gilman Street|a|5
+機利臣街|Gresson Street|b|3
+機場北交匯處|Airport North Interchange|r|4
+機場南交匯處|Airport South Interchange|r|8
+機場路|Airport Road|r|54
+橡樹街|Oak Street|e|3
+橫七古道||m|2
+橫台山散村路|Wang Toi Shan Shan Tsuen Road|l|4
+橫壆街|Wang Pok Street|p|4
+橫山徑有塌樹需穿林||n|
+橫山連接徑||r|
+橫山隱徑||j|
+橫平山南路|Wang Ping Shan South Road|l|
+橫排路|Wang Pai Road|m|
+橫窩仔街|Wang Wo Tsai Street|j|2
+橫街|Wang Street|o|
+橫頭磡中道|Wang Tau Hom Central Road|h|4
+橫頭磡北道|Wang Tau Hom North Road|h|
+橫頭磡南道|Wang Tau Hom South Road|h|11
+橫頭磡東道|Wang Tau Hom East Road|h|24
+橫頭街||m|
+橫龍街|Wang Lung Street|j|9
+檢閱廣場|Parade Ground|a|
+檳榔灣路|Pan Long Wan Road|o|2
+櫸樹街|Beech Street|e|5
+櫻桃徑|Cherry Drive|m|
+櫻桃徑|Cherry Path|l|
+櫻桃街|Cherry Street|e|53
+櫻桃街行車隧道|Cherry Street Underpass|e|2
+欖口村路|Lam Hau Tsuen Road|l|5
+欖喜路|Lam Hi Road|l|9
+欖堤東路|Lam Tai East Road|l|7
+欖堤西路|Lam Tai West Road|l|3
+欖裕路|Lam Yu Road|l|6
+欣寶路|Yan Po Road|k|46
+欣景路|Yan King Road|o|6
+欣業街|Yan Yip Street|i|6
+欣榮街|Yan Wing Street|i|17
+欣澳道|Sunny Bay Road|j|23
+欣盛里|Yan Shing Lane|m|
+欣翔道|Yan Cheung Road|e|26
+欣華街|Yan Wah Street|h|
+欽州街|Yen Chow Street|f|63
+欽州街西|Yen Chow Street West|f|29
+欽明路|Yen Ming Road|e|
+歌和老街|Cornwall Street|g|29
+歌賦山道|Gough Hill Road|a|3
+歌賦山里|Gough Hill Path|a|4
+歌賦街|Gough Street|a|
+歌連臣山引水道|Mount Collinson Catchwater|d|3
+歌連臣街|Collinson Street|a|
+歌連臣角道|Cape Collinson Road|c|26
+歌頓道|Gordon Road|b|6
+正大街|Ching Tai Street|l|
+正德街|Ching Tak Street|h|15
+正暉街|Ching Fai Street|h|3
+正義道|Justice Drive|a|5
+正街|Centre Street|a|78
+此路不通(?)||r|
+武英路|Mo Ying Road|o|3
+毓學里|Yuk Hok Lane|h|
+毓秀街|Yuk Sau Street|b|3
+毓秀里|Yuk Sau Lane|a|2
+毓華街|Yuk Wah Street|h|5
+毓華里|Yuk Wah Crescent|h|
+毓雅里|Yuk Nga Lane|o|3
+比昂大道|Haut-Brion Avenue|l|
+比華利山晨運徑||b|8
+比雅道|Briar Avenue|b|7
+民兆街|Man Siu Street|g|
+民光街|Man Kwong Street|a|30
+民合徑|Man Hop Path|l|
+民吉街|Man Kat Street|a|18
+民寶街|Man Po Street|a|
+民康街|Man Hong Street|c|7
+民德路|Man Tak Road|l|
+民新街|Mansion Street|c|3
+民樂街|Man Lok Street|g|3
+民泰街|Man Tai Street|g|2
+民照街|Man Chiu Street|a|6
+民生街|Man Shang Street|m|
+民祥街|Man Cheung Street|a|31
+民耀街|Man Yiu Street|a|24
+民裕街|Man Yue Street|g|2
+民豐徑|Man Fung Path|g|
+民輝街|Man Fai Street|a|
+水仙徑|Narcissus Path|l|
+水務通道||m|2
+水務道路||m|
+水吟橋||r|
+水圳路||m|
+水坑口街|Possession Street|a|3
+水塘道|Reservoir Road|r|
+水尾路|Shui Mei Road|l|9
+水巷|Water Lane|a|2
+水庫路|Shui Fu Road|l|3
+水廠街|Shui Chong Street|p|4
+水星街|Mercury Street|b|
+水月臺||h|
+水池巷|Tank Lane|a|12
+水泉坳街|Shui Chuen Au Street|p|9
+水渠道|Nullah Road|e|13
+水窩脊||n|
+水管徑||j|
+水管路|The Pipe|d|4
+水蕉新村路|Shui Tsiu San Tsuen Road|l|2
+水街|Water Street|a|17
+水車館街|Shui Che Kwun Street|l|4
+水車館里|Shui Che Kwun Lane|l|2
+水邊圍交匯處|Shui Pin Wai Interchange|l|24
+水邊圍路|Shui Pin Wai Road|l|12
+水頭路|Shui Tau Road|l|5
+永俊街|Wing Tsun Street|r|
+永光街|Wing Kwong Street|r|
+永利街|Wing Lee Street|a|
+永利街|Wing Lee Street|r|
+永創街|Wing Chong Street|q|
+永吉街|Wing Kut Street|a|
+永和街|Wing Wo Street|a|5
+永基路|Wing Kei Road|q|30
+永孝街|Wing Hau Street|q|4
+永安台|Wing On Terrace|r|
+永安橫街|Wing On Side Street|r|
+永安街|Wing On Street|a|
+永定道|Wing Ting Road|h|4
+永寧街|Wing Ning Street|b|
+永平街|Wing Ping Street|c|4
+永康街|Wing Hong Street|f|5
+永建路|Wing Kin Road|q|2
+永德街|Wing Tak Street|j|11
+永德路|Wing Tak Road|f|10
+永愛道|Misereor Road|f|
+永援聖母橋||r|
+永明街|Wing Ming Street|f|
+永星里|Wing Sing Lane|e|6
+永東街|Wing Tung Street|r|2
+永業街|Wing Yip Street|q|
+永樂街|Wing Lok Street|a|17
+永樂里|Wing Lok Lane|b|
+永泰道|Wing Tai Road|c|20
+永生街|Wing Shang Street|m|
+永祥街|Wing Cheung Street|b|3
+永福街|Wing Fook Street|i|2
+永立街|Wing Lap Street|q|
+永耀街|Wing Yiu Street|g|
+永興街|Wing Hing Street|b|8
+永興街|Wing Hing Street|r|
+永豐街|Wing Fung Street|b|2
+永豐西街|Wing Fung Street West|b|4
+永賢街|Wing Yin Street|q|2
+永隆街|Wing Lung Street|f|6
+永隆街|Wing Lung Street|r|
+永順街|Wing Shun Street|j|32
+汀九橋|Ting Kau Bridge|j|8
+汀太路|Ting Tai Road|n|8
+汀慶路|Ting Hing Road|n|3
+汀角路|Ting Kok Road|n|99
+汀逸路|Ting Yat Road|j|
+汀麗路|Ting Lai Road|n|11
+汕頭街|Swatow Street|b|3
+汝州街|Yu Chau Street|f|8
+汝州西街|Yu Chau West Street|f|
+江埔路|Kong Po Road|l|5
+江大路|Kong Tai Road|l|11
+江蘇街|Kiang Su Street|g|2
+江西街|Kiang Hsi Street|g|
+池旁路|Pond Crescent|p|5
+池畔大道|Benezet Street|k|
+汲水門大橋|Kap Shui Mun Bridge|j|2
+汲水門廣場|Kap Shui Mun Piazza|j|
+沃塘徑|Yuk Tong Path|m|7
+沃泰街|Yuk Tai Street|p|2
+沐元街|Muk Yuen Street|g|7
+沐和街|Muk Wo Street|g|
+沐安街|Muk On Street|g|21
+沐寧街|Muk Ning Street|g|3
+沐朗街|Muk Long Street|g|3
+沐泰街|Muk Tai Street|g|16
+沐禮街|Muk Lai Street|g|8
+沐縉街|Muk Chun Street|g|12
+沐翠街|Muk Chui Street|g|16
+沐虹街|Muk Hung Street|g|7
+沖溝徑||d|
+沖溝脊||g|
+沙下徑|Sha Ha Path|o|
+沙下路|Sha Ha Road|o|2
+沙井路|Sha Tseng Road|l|
+沙咀街|Sha Tsui Path|o|
+沙咀道|Sha Tsui Road|j|76
+沙埔村路|Sha Po Tsuen Road|l|3
+沙壩脊||n|
+沙安街|Sha On Street|p|19
+沙宜道|Sassoon Road|d|
+沙宣道|Sassoon Road|d|17
+沙嶺道|Sha Ling Road|m|4
+沙欄路|Sha Lan Road|n|5
+沙江圍新路||l|
+沙河路|Sha Ho Road|m|9
+沙洲里路|Sha Chau Lei Road|l|
+沙浦道|Sa Po Road|g|2
+沙瀝公路|Sha Lek Highway|p|35
+沙灣徑|Sha Wan Drive|d|7
+沙田㘭道|Shatin Pass Road|h|6
+沙田圍路|Sha Tin Wai Road|p|86
+沙田坳道|Shatin Pass Road|h|30
+沙田嶺路|Sha Tin Heights Road|p|6
+沙田正街|Sha Tin Centre Street|p|37
+沙田路|Sha Tin Road|p|74
+沙田車站圍|Sha Tin Station Circuit|p|8
+沙田郊野徑|Sha Tin Country Trail|p|30
+沙田鄉事會路|Sha Tin Rural Committee Road|p|53
+沙田頭路|Sha Tin Tau Road|p|27
+沙福道|Suffolk Road|g|2
+沙羅洞路|Sha Lo Tung Road|n|
+沙螺灣村第一街||r|
+沙螺灣村第三街||r|
+沙螺灣村第二街||r|
+沙螺灣村第五街||r|
+沙螺灣村第四街||r|
+沙角尾北|Sha Kok Mei North|o|
+沙角尾路|Sha Kok Mei Road|o|4
+沙角街|Sha Kok Street|p|34
+沙頭角公路交匯處|Sha Tau Kok Road Interchange|m|15
+沙頭角公路－石涌凹段|Sha Tau Kok Road – Shek Chung Au|m|31
+沙頭角公路－禾坑段|Sha Tau Kok Road – Wo Hang|m|10
+沙頭角公路－馬尾下段|Sha Tau Kok Road – Ma Mei Ha|m|25
+沙頭角公路－龍躍頭段|Sha Tau Kok Road – Lung Yeuk Tau|m|58
+沙頭角碼頭海旁||m|
+沛榮里|Pui Wing Lane|k|2
+河上鄉排峰路|Ho Sheung Heung Pai Fung Road|m|
+河上鄉路|Ho Sheung Heung Road|m|8
+河傍街|Ho Pong Street|k|17
+河內道|Hanoi Road|e|
+河北第一街|1st Street River North|l|
+河北第七街|7th Street River North|l|
+河北第三街|3rd Street River North|l|
+河北第九街|9th Street River North|l|2
+河北第二街|2nd Street River North|l|
+河北第五街|5th Street River North|l|
+河北第八街|8th Street River North|l|2
+河北第六街|6th Street River North|l|
+河北第十一街|11th Street River North|l|
+河北第十二街|12th Street River North|l|2
+河北第十街|10th Street River North|l|
+河北第四街|4th Street River North|l|
+河北里|River North Lane|l|3
+河旺街|Ho Wong Street|k|4
+河瀝背街|Ho Lek Pui Street|p|2
+河田街|Ho Tin Street|k|2
+河背街|Ho Pui Street|j|3
+河背越野單車徑 (黑鑽級)|Ho Pui Mountain Bike Trail (Black Diamond Grade)|l|7
+河興街|Ho Hing Circuit|k|
+油塘道|Yau Tong Road|i|30
+油塘里|Yau Tong Lane|i|5
+油庫路|Tank Farm Road|r|
+油旺里|Yau Mong Lane|e|
+油缸路|Oil Tank Road|k|
+油蔴莆街|Yau Ma Po Street|o|
+油街|Oil Street|c|4
+油麻地交匯處|Yau Ma Tei Interchange|e|22
+油麻磡路|Yau Ma Hom Road|j|2
+治民街|Chi Man Street|g|3
+治河路|Chi Ho Road|l|6
+泄蘭街|Zetland Street|a|2
+法門古道||r|8
+法院庭|Court Yard|a|
+法院道|Supreme Court Road|a|9
+波地路|Po Tei Road|l|
+波斯富街|Percival Street|b|30
+波樓路|Po Lau Road|m|
+波爾多徑|Rue de Bordeaux|l|
+波老道|Borrett Road|a|9
+泥涌樹木研習徑|Nai Chung Tree Walk|n|
+泮涌路|Pan Chung Road|n|3
+泰利街|Tai Lee Street|l|2
+泰民街|Tai Man Street|c|
+泰豐街|Tai Fung Street|l|
+洋松街|Larch Street|e|5
+洋紫荊徑|Bauhinia Trail|i|
+洋葵徑|Geranium Path|l|4
+洗衣街|Sai Yee Street|e|32
+洛卡諾大道|Locarno Avenue|m|
+洛圖大道|Latour Avenue|l|
+洛森大道|Lausanne Avenue|m|
+洛菲大道|Lafite Avenue|l|
+洛蔓大道|Roma Viale|l|
+洛陽街|Lok Yeung Street|d|2
+洞梓山路|Tung Tsz Shan Road|n|
+洞梓路|Tung Tsz Road|n|5
+津堤徑|Amalfi Drive|r|8
+洪亮路|Hung Leong Road|l|
+洪儒路|Hung Yu Road|l|
+洪元路|Hung Yuen Road|l|10
+洪基路|Hung Kei Road|l|
+洪堤路|Hung Tai Road|l|8
+洪天路|Hung Tin Road|l|30
+洪安里|Hung On Lane|l|
+洪平路|Hung Ping Road|l|
+洪德路|Hung Tak Road|l|6
+洪志路|Hung Chi Road|l|26
+洪柏路|Hung Pak Road|l|5
+洪水坑水塘脊||k|
+洪水橋大街|Hung Shui Kiu Main Street|l|10
+洪水橋田心路|Hung Shui Kiu Tin Sam Road|l|16
+洪水橋行人隧道||l|9
+洪祥路|Hung Cheung Road|k|
+洪聖街|Hung Shing Street|d|
+洪雅路|Hung Nga Road|l|
+洪順路|Hung Shun Road|l|
+洲頭南路|Chau Tau South Road|l|
+洲頭西路|Chau Tau West Road|l|
+活倫臺|Woodlands Terrace|a|2
+活道|Wood Road|b|9
+流業街|Lau Yip Street|l|11
+流水橋|Lau Shui Bridge|m|
+流水響路|Lau Shui Heung Road|m|
+流水響道|Lau Shui Heung Road|m|12
+流水響郊遊徑|Lau Shui Heung Country Trail|m|5
+流浮山道|Lau Fau Shan Road|l|5
+浙江街|Chi Kiang Street|g|13
+浣紗街|Wun Sha Street|b|7
+浩和街|Ho Wo Street|k|18
+浩洋街|Ho Yeung Street|k|4
+浩海街|Ho Hoi Street|k|
+浩發里|Ho Fat Lane|k|
+浩福街|Ho Fuk Street|k|2
+浩船街|Ho Suen Street|k|3
+浩財里|Ho Choi Lane|k|
+浩逸街|Ho Yat Street|k|8
+浩運街|Ho Wan Street|k|
+海下灣自然教育徑 / 大灘郊遊徑|Hoi Ha Wan Nature Trail / Tai Tan Country Trail|n|4
+海下路|Hoi Ha Road|n|4
+海傍街|Praya Street|r|
+海傍道|Waterfront Road|r|
+海光街|Hoi Kwong Street|c|3
+海利街|Hoi Lee Street|c|
+海善里|Hoi Shin Lane|c|11
+海堤徑|Costa Avenue|r|5
+海堤街|Hoi Tai Street|c|11
+海壇街|Hai Tan Street|f|14
+海壩街|Hoi Pa Street|j|11
+海天中轉大樓封閉行車橋|SkyPier Terminal Bonded Vehicular Bridge|r|
+海天徑|Horizon Drive|d|
+海安路|Hoi On Road|j|28
+海富街|Hoi Foo Street|c|3
+海寧徑|Vista Avenue|r|3
+海寧街|Hoi Ning Street|c|4
+海寶路|Hoi Po Road|e|4
+海帆道|Hoi Fan Road|e|18
+海底隧道|Cross-Harbour Tunnel|e|26
+海庭道|Hoi Ting Road|e|24
+海康街|Hoi Hong Street|c|
+海德街|Hoi Tak Street|j|
+海怡居||j|
+海怡路|South Horizon Drive|d|2
+海旁路|Sea Bank Road|k|
+海映路|Hoi Ying Road|n|17
+海晏街|Hoi An Street|c|4
+海景臺|Seaview Terrace|r|
+海景街|Hoi King Street|e|8
+海棠徑|Begonia Path|l|
+海棠路|Begonia Road|f|
+海榮路|Hoi Wing Road|k|21
+海沙徑|Hoi Sha Path|r|
+海泓道|Hoi Wang Road|e|99
+海洋公園登山纜車救援徑|Ocean Park Cable Car Rescue Trail|d|7
+海洋公園道|Ocean Park Road|d|52
+海洋徑|Ocean Drive|d|14
+海洋路|Marine Road|d|2
+海浪徑|Hoi Long Path|j|4
+海澄徑一段|Siena One Drive|r|3
+海澄徑二段|Siena Two Drive|r|3
+海澄湖畔路|Siena Avenue|r|11
+海澄街|Hoi Ching Street|c|2
+海澄路|Siena Avenue|r|
+海澤街|Hoi Chak Street|c|9
+海濱道||g|
+海濱道|Hoi Bun Road|i|42
+海灘道|Beach Road|d|10
+海灣街|Hoi Wan Street|c|6
+海燕徑|Seabird Lane|r|5
+海珠路|Hoi Chu Road|k|30
+海皇路|Hoi Wong Road|k|21
+海盛路|Hoi Shing Road|j|21
+海興路|Hoi Hing Road|j|21
+海華路|Hoi Wah Road|k|8
+海藍徑|Serene Avenue|r|8
+海蜂徑|Seabee Lane|r|5
+海裕街|Hoi Yu Street|c|5
+海角街|Hoi Kok Street|j|3
+海貴路|Hoi Kwai Road|j|7
+海輝道|Hoi Fai Road|e|48
+海逸道|Laguna Verde Avenue|g|12
+海達街|Hoi Tat Street|f|11
+海防道|Haiphong Road|e|4
+海風徑|Hoi Fung Path|d|4
+海馬徑|Seahorse Lane|r|4
+海鳴路|Sea Point Road|r|
+海麗街|Hoi Lai Street|f|11
+浸大橋|BU Bridge|g|
+浸會大學道|Baptist University Road|g|6
+涌口街|Chung Hau Street|r|5
+涌業路|Chung Yip Road|l|3
+涌盛街|Chung Shing Street|r|2
+涌美路|Chung Mei Road|q|19
+深井交匯處|Sham Tseng Interchange|j|10
+深井公眾碼頭|Sham Tseng Public Pier|j|3
+深井村路|Sham Tseng Tsuen Road|j|3
+深井釣魚灣碼頭|Sham Tseng Anglers' Beach Pier|j|4
+深圳灣公路大橋|Shenzhen Bay Bridge|l|4
+深圳街|Shamchun Street|e|10
+深屈道|Sham Wat Road|r|7
+深康路|Sham Hong Road|j|5
+深慈街|Sham Tsz Street|j|6
+深旺道|Sham Mong Road|f|73
+深水灣徑|Deep Water Bay Drive|d|5
+深水灣道|Deep Water Bay Road|d|14
+深水角徑|Sham Shui Kok Drive|j|6
+深涌村路|Sham Chung Tsuen Road|l|
+深涌路|Sham Chung Road|l|5
+深灣碼頭徑|Shum Wan Pier Drive|d|3
+深灣路|Deep Bay Road|l|8
+深灣道|Shum Wan Road|d|6
+深盛路|Sham Shing Road|f|19
+深豐路|Sham Fung Road|j|2
+淺水灣道|Repulse Bay Road|d|33
+淺水碼頭村大路||c|
+添福道|Tim Fuk Road|g|3
+添美道|Tim Mei Avenue|a|8
+添華道|Tim Wa Avenue|a|24
+添馬街|Tamar Street|a|13
+添馬露天劇場|Tamar Amphitheatre|a|
+清城路|Ching Shing Road|m|7
+清平橋||o|
+清心街|Tsing Sum Street|q|4
+清攸徑|Ching Yau Path|l|
+清攸路|Ching Yau Road|l|
+清景脊||k|
+清曉路|Ching Hiu Road|m|14
+清梅街|Tsing Mui Street|q|
+清水渠|Main Clear Channel|c|3
+清水灣樹木研習徑|Clear Water Bay Tree Walk|o|2
+清水灣道|Clear Water Bay Road|o|99
+清水灣道|Clear Water Bay Road|i|57
+清甜街|Tsing Tim Street|q|
+清華街|Ching Wah Street|c|4
+清譽街|Tsing Yu Street|q|2
+清風街|Tsing Fung Street|b|2
+減龍山||l|
+減龍脊|Kam Lung Ridge|m|3
+減龍脊/鳳坑家樂徑|Kam Lung Ridge / Fung Hang Family Walk|m|
+渡船街|Ferry Street|e|53
+渡華路|To Wah Road|e|2
+渡行徑|Pier Gallery|g|5
+渣甸北引水道|Jardine's North Catchwater|b|
+渣甸南引水道|Jardine's South Catchwater|b|9
+渣甸坊|Jardine's Crescent|b|2
+渣甸山懸空棧道|Jardine's Lookout Aerial Walkway|b|
+渣甸街|Jardine's Bazaar|b|2
+渣華道|Java Road|c|31
+渭州道|Wiltshire Road|g|
+港威大道|Gateway Boulevard|e|7
+港島徑第1段|Hong Kong Trail Section 1|a|13
+港島徑第2段|Hong Kong Trail Section 2|d|18
+港島徑第3段|Hong Kong Trail Section 3|a|
+港島徑第4段|Hong Kong Trail Section 4|b|13
+港島徑第5段|Hong Kong Trail Section 5|c|7
+港島徑第6段|Hong Kong Trail Section 6|d|7
+港島徑第7段|Hong Kong Trail Section 7|d|42
+港島徑第8段|Hong Kong Trail Section 8|d|12
+港島林道－哥連臣山段|Hong Kong Forest Track – Mount Collinson Section|d|4
+港攸路|Kong Yau Road|l|
+港景街|Harbour View Street|a|8
+港深西部公路|Kong Sham Western Highway|l|13
+港深西部公路|Kong Sham Western Highway|k|8
+港灣徑|Harbour Drive|b|6
+港灣道|Harbour Road|b|31
+港珠澳大橋香港連接路|Hong Kong-Zhuhai-Macao Bridge Hong Kong Link Road|r|61
+游龍徑|Yau Lung Path|h|
+湖光街|Wu Kwong Street|g|
+湖北街|Wu Pak Street|d|2
+湖南街|Wu Nam Street|d|2
+湖安街|Wu On Street|k|3
+湖山路|Wu Shan Road|k|23
+湖康街|Wu Hong Street|k|
+湖昌街|Wu Cheong Street|k|3
+湖景路|Wu King Road|k|9
+湖景道|Boulevard du Lac|n|
+湖暉街|Wu Fai Street|k|
+湖月街|Wu Yuet Street|k|
+湖畔街|Wu Poon Street|k|
+湖秀街|Wu Sau Street|k|5
+湖翠路|Wu Chui Road|k|43
+湖邊大道|Poolside Avenue|l|
+湘采龍脊||n|
+湧浪路|Yung Long Road|k|2
+源安街|Yuen On Street|p|
+源康街|Yuen Hong Street|p|4
+源昌里|Yuen Cheong Lane|p|
+源禾路|Yuen Wo Road|p|50
+源遠街|Yuen Yuen Street|b|2
+源順圍|Yuen Shun Circuit|p|6
+溪畔漫遊徑|Stream Walk|l|8
+溫思勞街|Winslow Street|g|4
+溫莎道|Boulevard du Palais|n|3
+溫黛娜徑|Ventura Avenue|l|
+溯源徑||l|
+滘西新村路|Kau Sai San Tsuen Road|o|2
+滘西村中草藥徑|Kau Sai Village Herbal Plant Trail|o|3
+滿田里|Moon Tin Lane|k|
+滿發里|Mun Fat Lane|k|2
+漁光道|Yue Kwong Road|d|3
+漁利街|Yue Lei Street|d|2
+漁安苑道|Yue On Court Road|d|2
+漁安街|Yu On Street|n|4
+漁暉道|Yue Fai Road|d|8
+漁歌街|Yue Ko Street|d|
+漁獲街|Yue Wok Street|d|
+漁豐街|Yue Fung Street|d|2
+漆咸圍|Chatham Court|e|
+漆咸徑|Chatham Path|a|2
+漆咸道北|Chatham Road North|g|62
+漆咸道南|Chatham Road South|e|64
+演替之路|Succession Walk|l|4
+演薈廣場|Civic Square|e|
+演藝道||g|3
+演藝道|Performing Arts Avenue|b|4
+漢口道|Hankow Road|e|4
+漢家路|Hon Ka Road|n|
+漢寧頓道|Honiton Road|a|3
+澄平街|Ching Ping Street|e|3
+澄麗路|Ching Lai Road|k|2
+澤安道|Chak On Road|f|6
+澤安道南|Chak On Road South|f|2
+澤欣路|Chak Yan Road|j|5
+澤祥街|Chak Cheung Street|p|33
+澤豐街|Chak Fung Street|k|
+澳景路|O King Road|i|4
+澳背塘徑|O Pui Tong Path|m|2
+濕地公園路|Wetland Park Road|l|25
+濱海街|Pan Hoi Street|c|13
+瀑布灣道|Waterfall Bay Road|d|5
+瀝源橋|Lek Yuen Bridge|p|
+瀝源街|Lek Yuen Street|p|7
+灣仔交匯處|Wan Chai Interchange|b|30
+灣仔峽道|Wan Chai Gap Road|b|5
+灣仔自然教育徑|Wan Tsai Nature Trail|n|
+灣仔道|Wan Chai Road|b|35
+灣景街|Wan King Path|o|
+灣畔徑|Wan Poon Path|o|
+火炭路|Fo Tan Road|p|76
+火石道|Flint Road|g|5
+火龍徑|Fire Dragon Path|b|
+灰業街|Fui Yip Street|l|
+灰沙圍南路|Fui Sha Wai South Road|l|2
+灰沙圍里|Fui Sha Wai Lane|l|2
+灰窰角街|Fui Yiu Kok Street|j|3
+灰窰里|Fui Yiu Lane|o|2
+炭山路|Tan Shan Road|o|
+炮仗街|Pau Chung Street|g|4
+炮台山道|Fortress Hill Road|c|15
+炮台街|Battery Street|e|2
+炮台里|Battery Path|a|4
+烏七古道||m|
+烏溪沙村第一巷|Wu Kai Sha Village First Lane|p|4
+烏溪沙村第七巷|Wu Kai Sha Village Seventh Lane|p|
+烏溪沙村第三巷|Wu Kai Sha Village Third Lane|p|3
+烏溪沙村第二巷|Wu Kai Sha Village Second Lane|p|3
+烏溪沙村第五巷|Wu Kai Sha Village Fifth Lane|p|3
+烏溪沙村第八巷|Wu Kai Sha Village Eighth Lane|p|
+烏溪沙村第六巷|Wu Kai Sha Village Sixth Lane|p|3
+烏溪沙村第四巷|Wu Kai Sha Village Fourth Lane|p|3
+烏溪沙路|Wu Kai Sha Road|p|20
+烏蛟騰路|Wu Kau Tang Road|m|7
+烏蛟騰郊遊徑|Wu Kau Tang Country Trail|m|2
+烽火台|The Beacon|p|
+焦土海岸|Scorched Earth Coast|r|
+煙囪路|Chimney Road|r|
+煙囱路|Chimney Road|k|
+煙廠街|Yin Chong Street|e|3
+煙花道|Pyro Place|j|
+煤場道|Coal Yard Road|r|2
+照潭徑|Chiu Tam Path|j|
+熙和街|Hei Wo Street|c|
+熙龍里|Hi Lung Lane|e|2
+燈塔里|Lighthouse Lane|d|
+燕子里|Yin Tse Lane|n|3
+燕安街|Yin On Street|g|
+燕崗第一巷|Yin Kong First Lane|m|
+燕崗第三巷|Yin Kong Third Lane|m|2
+燕崗第二巷|Yin Kong Second Lane|m|
+燕崗第五巷|Yin Kong Fifth Lane|m|
+燕崗第四巷|Yin Kong Fourth Lane|m|
+燕崗路|Yin Kong Road|m|
+營伯農路|Capernaum Road|m|3
+營盤街|Camp Street|f|8
+爵祿街|Tseuk Luk Street|h|10
+爹核士街|Davis Street|a|4
+爹核里|David Lane|a|
+牙鷹洲街|Nga Ying Chau Street|q|4
+牛乸||l|
+牛徑||l|
+牛樟脊||p|
+牛池灣街|Ngau Chi Wan Street|h|
+牛津徑|Oxford Lane|m|
+牛津道|Oxford Road|g|8
+牛湖墩東脊||n|
+牛湖托街|Ngau Wu Tok Street|p|
+牛潭尾路|Ngau Tam Mei Road|l|3
+牛潭山北脊||l|
+牛牯嶺徑|Ngau Kwu Leng Path|n|2
+牛牯角右脊||l|
+牛皮沙脊||p|
+牛皮沙街|Ngau Pei Sha Street|p|44
+牛頭角道|Ngau Tau Kok Road|i|74
+牡丹徑|Peony Path|l|
+牡丹街|Mau Tan Street|l|2
+牡丹路|Peony Road|f|
+牧愛街|Good Shepherd Street|g|2
+物華街|Mut Wah Street|i|23
+犁三古道|Lai Sam Ancient Trail|m|2
+犂三古道|Lai Sam Ancient Trail|m|2
+狗牙嶺|Kau Nga Ling|r|2
+狗肚山東北脊||p|
+狗麻脊|Kau Ma Ridge|r|2
+猛鬼橋||c|
+獅子山道|Lion Rock Road|h|2
+獅子山隧道|Lion Rock Tunnel|g|2
+獅子山隧道公路|Lion Rock Tunnel Road|g|9
+獅子山隧道公路|Lion Rock Tunnel Road|p|99
+獅子廣場||p|
+獅子石道|Lion Rock Road|g|
+獅尾脊|Lion's Tail Ridge|h|
+獅紅古道||p|4
+獅肚棧道||p|
+獅龍古道||r|3
+獲嘉道|Walker Road|g|3
+玉帶橋||o|
+玉成街|Yuk Shing Street|g|
+玉石里|Yuk Shek Lane|o|
+玉蘭徑|Magnolia Path|l|
+玉蘭路|Magnolia Road|f|
+王屋里|Wong Uk Lane|p|
+玫瑰徑|Rose Path|l|
+玫瑰街|Rose Street|f|2
+玫瑰里|Rose Lane|a|
+玻璃街|Glass Street|b|
+珀林路|Pak Lam Road|j|28
+珀欣路|Pak Yan Road|j|16
+珀麗路|Pak Lai Road|j|11
+珍諾華大道|Genova Boulevard|l|
+班納山上引水道|Bennet's Hill Upper Catchwater|d|2
+班納山下引水道|Bennet's Hill Lower Catchwater|d|
+球前街|Kau Chin Street|l|
+球南街|Kau Nam Street|l|2
+球場徑|Ball Courts Path|d|
+球場路|Ball Courts Road|d|
+球西街|Kau Sai Street|l|2
+琉森大道|Luzern Boulevard|m|
+琉璃街|Lau Li Street|b|7
+琳寶徑|Lambeth Walk|a|5
+琴行街|Kam Hong Street|c|6
+琵琶山路|Piper's Hill Road|f|
+琵琶山路|Pipper's Hill Road|p|4
+瑜翠街|Yu Chui Street|k|5
+瑞和街|Shui Wo Street|i|4
+瑞奇大道|Rigi Avenue|m|
+瑞安街|Sui On Street|n|
+瑞寧街|Shui Ning Street|i|
+瑞泰路|Sui Tai Road|p|
+瑞祥街|Sui Cheung Street|p|20
+瑪利亞徑|Santa Maria Avenue|l|
+瑪嘉烈醫院道|Princess Margaret Hospital Road|q|10
+瑪歌大道|Margaux Avenue|l|2
+瑰麗路|Grandeur Road|f|4
+璧如徑|Bijou Drive|r|3
+璧峰路|Pik Fung Road|m|4
+環保大道|Wan Po Road|o|99
+環城大道|City Circuit|o|
+環安街|Wan On Street|g|
+環山路|Wan Shan Road|k|
+環海街|Wan Hoi Street|g|2
+環湖徑|Lakeside Path|l|
+環澳路|Wan O Road|o|13
+環球里|World Wide Lane|a|
+環翠道|Wan Tsui Road|c|17
+環翠里|Wan Tsui Lane|c|
+環角徑|Cape Drive|d|
+環角道|Cape Road|d|16
+環迴北路|Campus Circuit North|n|6
+環迴東路|Campus Circuit East|p|2
+環迴西路|Campus Circuit West|p|
+環鳳街|Wan Fung Street|h|
+瓊園路|King Yuen Road|l|
+瓊山里|Keng Shan Lane|c|
+瓊東街|King Tung Street|h|
+瓊林街|King Lam Street|f|4
+甘泉街|Kom Tsun Street|f|4
+甘澍路|Kam Shue Road|o|
+甘肅街|Kansu Street|e|9
+甘芳街|Kam Fong Street|e|
+甘道|Coombe Road|b|3
+甘雨街|Kom U Street|a|
+甘雨路|Kam Yue Road|l|
+甘霖街|Kam Lam Street|e|
+生物科技路|Biotechnology Avenue|p|4
+田廈路|Tin Ha Road|l|9
+田心街|Tin Sam Street|p|33
+田心路|Tin Sum Road|l|
+田景路|Tin King Road|k|17
+田洲路|Tin Chau Road|o|6
+田灣山道|Tin Wan Hill Road|d|16
+田灣山道天橋|Tin Wan Hill Road flyover|d|
+田灣徑|Tin Wan Close|d|
+田灣新街|Tin Wan New Street|d|4
+田灣海旁道|Tin Wan Praya Road|d|14
+田灣街|Tin Wan Street|d|6
+田石路|Tin Shek Road|o|
+田禾路|Tin Wo Road|n|3
+由義里|Yau Yee Lane|a|
+甲邊朗上里|Kap Pin Long Upper Lane|o|
+甲邊朗下里|Kap Pin Long Lower Lane|o|2
+甲邊朗中里|Kap Pin Long Middle Lane|o|
+甲龍古道|Kap Lung Ancient Trail|l|
+甲龍林徑|Kap Lung Forest Trail|l|8
+甲龍石澗|Snatch Contour|l|
+界咸路|Ka Ham Road|o|
+界碑周邊徒步區||m|
+界限街|Boundary Street|e|62
+界限街天橋|Boundary Street Flyover|e|3
+畔山徑|Middle Lane|r|9
+留仙街|Lau Sin Street|b|5
+畢峰徑|Beacon Peak Drive|f|2
+畢打街|Pedder Street|a|11
+畢打街行車隧道|Pedder Street Underpass|a|2
+畢拉山徑|Mount Butler Drive|b|3
+畢拉山道|Mount Butler Road|b|9
+畢斯路|Butts Avenue|l|
+畢街|Burd Street|a|3
+畫眉徑|Wa Mei Path|m|7
+登巴道|Dunbar Road|g|
+登打士街|Dundas Street|e|11
+登發街|Dung Fat Street|j|
+登豐街|Tang Fung Street|d|
+登龍街|Tang Lung Street|b|3
+發利街|Fat Lee Street|r|
+發業里|Fat Yip Lane|j|
+發祥街|Fat Tseung Street|f|20
+發祥街西|Fat Tseung Street West|f|
+發興街|Fat Hing Street|a|
+白加力街|Bagrie Street|b|
+白加士街|Parkes Street|e|6
+白加道|Barker Road|a|
+白布街|Pak Po Street|e|
+白建時道|Perkins Road|b|10
+白楊徑|Birch Path|l|
+白楊徑|Poplar Drive|m|
+白楊街|Poplar Street|f|5
+白沙山路|Pak Sha Shan Road|l|
+白沙灣街|Pak Sha Wan Street|o|
+白沙道|Pak Sha Road|b|3
+白牛石右脊||n|3
+白牛石左脊||l|
+白田壩街|Pak Tin Par Street|j|3
+白田壩里|Pak Tin Par Lane|j|
+白田街|Pak Tin Street|f|8
+白石凹交匯處|Pak Shek Au Interchange|l|
+白石坑右脊||k|
+白石坑左脊||k|4
+白石窩新村路|Pak Shek Wo San Tsuen Road|o|3
+白石臺路|Pak Shek Toi Road|o|3
+白筆山道|Pak Pat Shan Road|d|5
+白芒坑反彈||r|
+白蓮走廊||r|3
+白蘭軒道|Blenheim Avenue|e|2
+白雲街|Pak Wan Street|f|12
+白顎上棧道|Pak Ngok Sheung Trail|r|
+白顎下棧道|Pak Ngok Ha Trail|r|
+白鶴汀街|Pak Hok Ting Street|p|
+百利街|Pak Lee Street|p|3
+百勝角路|Pak Shing Kok Road|o|32
+百和路|Pak Wo Road|m|59
+百子里|Pak Tsz Lane|a|2
+百得街|Pak Tak Street|p|10
+百德新街|Paterson Street|b|8
+百樂徑|Pak Lok Path|p|3
+百步梯||r|
+百祿徑|Bluff Path|a|
+百福道|Pak Fuk Road|c|6
+百老匯街|Broadway|f|13
+百花林古道||o|2
+百花林路|Pak Fa Lam Road|o|
+百花路|Pak Fa Road|l|
+百萬大道|The University Mall|p|9
+皇后大道中|Queen's Road Central|a|45
+皇后大道東|Queen's Road East|b|61
+皇后大道西|Queen's Road West|a|43
+皇后山徑|Wong Hau Shan Drive|m|3
+皇后街|Queen Street|a|8
+皇珠路|Wong Chu Road|k|41
+皇龍道|Dragon Road|b|5
+盈福街|Ying Fuk Street|l|2
+盈鳳里|Ying Fung Lane|h|3
+益群道|Yik Kwan Avenue|b|
+盛康里|Shing Hong Lane|c|3
+盛德街|Shing Tak Street|g|5
+盛民里|Shing Man Lane|c|3
+盛泰道|Shing Tai Road|c|34
+盛田街|Shing Tin Street|p|3
+盛福街|Shing Fuk Street|q|4
+盛芳街|Shing Fong Street|q|2
+監獄操場|Prison Yard|a|
+盤龍棧道||r|
+盧吉道|Lugard Road|a|11
+盧押道|Luard Road|b|18
+相思林徑|Acacia Forest Path|j|3
+相思灣路|Sheung Sze Wan Road|o|2
+真光里|True Light Lane|g|
+真善路|Chun Shin Road|l|2
+真義里|Chun Yi Lane|e|2
+眾坊街|Public Square Street|e|16
+眾安街|Chung On Street|j|8
+睦誠徑|Moorsom Drive|b|
+睦誠道|Moorsom Road|b|6
+睦鄰街|Muk Lun Street|h|
+瞭望里|Lookout Link|n|7
+石上路|Shek Sheung Road|l|
+石仔埗街|Shek Tsai Po Street|r|2
+石仔屻||r|
+石圍角路|Shek Wai Kok Road|j|16
+石埗東路|Shek Po East Road|l|
+石埗路|Shek Po Road|l|
+石塘街|Shek Tong Street|g|
+石壁水塘道|Shek Pik Reservoir Road|r|3
+石壁道|Cliff Road|e|2
+石壁郊遊徑|Shek Pik Country Trail|r|3
+石壘峽脊||p|
+石壘脊||p|
+石壟仔古道|Shek Lung Chai Trail|p|2
+石安街|Shek On Street|j|2
+石宜路|Shek Yi Road|q|
+石寨下路|Shek Tsai Ha Road|m|
+石山街|Rock Hill Street|a|2
+石峒徑||l|2
+石崗機場路|Shek Kong Airfield Road|l|6
+石建街|Shek Kin Street|q|
+石排灣道|Shek Pai Wan Road|d|43
+石排街|Shek Pai Street|q|12
+石排頭徑|Shek Pai Tau Path|k|
+石排頭路|Shek Pai Tau Road|k|21
+石文徑|Shek Man Path|q|
+石梨街|Shek Li Street|q|4
+石梨貝水塘緩跑徑|Shek Lei Pui Reservoir Jogging Trail|p|3
+石棧里|Shek Chan Lane|a|2
+石榴洞街|Shek Lau Tung Street|p|3
+石水渠街|Stone Nullah Lane|b|11
+石湖圍路|Shek Wu Wai Road|l|6
+石湖新村迴旋處|Shek Wu San Tsuen Roundabout|m|
+石澳山仔路|Shek O Headland Road|d|5
+石澳村路|Shek O Village Road|d|
+石澳道|Shek O Road|d|16
+石田路|Shek Tin Road|l|
+石硤尾街|Shek Kip Mei Street|f|13
+石竹路|Dianthus Road|f|2
+石籮海岸|Shek Lo Coast|r|
+石芽北脊|Shek Nga North Ridge|p|3
+石芽東脊|Shek Nga East Ridge|p|
+石英徑|Shek Ying Path|q|2
+石英脈||j|
+石蓮路|Shek Lin Road|n|3
+石蔭路|Shek Yam Road|q|4
+石角路|Shek Kok Road|o|11
+石貝街|Shek Pui Street|q|
+石貴街|Shek Kwai Street|j|
+石門交匯處|Shek Mun Interchange|p|19
+石門甲道|Shek Mun Kap Road|r|3
+石頭街|Shek Tau Street|q|2
+石馬內脊||p|
+石馬外脊||h|
+石馬正脊||h|
+石鼓壟道|Shek Ku Lung Road|g|
+石鼓街|Shek Ku Street|g|
+石龍街|Shek Lung Street|e|4
+砵典乍街|Pottinger Street|a|17
+砵甸乍山北引水道|Mount Pottinger North Catchwater|c|
+砵甸乍山南引水道|Mount Pottinger South Catchwater|c|5
+砵甸乍山郊遊徑|Pottinger Peak Country Trail|d|12
+砵蘭街|Portland Street|e|29
+碎冰里|Shui Bin Lane|i|3
+碗窰路|Wun Yiu Road|n|16
+碧仙桃路|Bristol Avenue|e|
+碧屋村路|Pik Uk Tsuen Road|o|2
+碧景林路|Pilgrims Way|g|
+碧水新村路|Pik Shui Sun Tsuen Road|o|
+碧沙路|Pik Sha Road|o|2
+碧珊徑|Pik Shan Path|a|10
+碧田街|Pik Tin Street|p|2
+碧翠路|Razor Hill Road|o|8
+碧荔道|Bisney Road|d|18
+碧街|Pitt Street|e|18
+碧豪苑第一街|Maple Gardens 1st Street|l|
+碧豪苑第七街|Maple Gardens 7th Street|l|
+碧豪苑第三街|Maple Gardens 3rd Street|l|
+碧豪苑第二街|Maple Gardens 2nd Street|l|
+碧豪苑第五街|Maple Gardens 5th Street|l|
+碧豪苑第六街|Maple Gardens 6th Street|l|
+碧豪苑第四街|Maple Gardens 4th Street|l|
+碧雲道|Pik Wan Road|i|36
+碼頭道|Jetty Approach Road|r|
+碼頭里|Pier Road|d|
+磅巷|Pound Lane|a|3
+礜崖棧道||r|2
+礦場內脊|Minery Inner Ridge|p|
+礦場外脊|Minery Outer Ridge|p|
+社山路|She Shan Road|n|3
+祈禮士道|Creasy Road|b|5
+祐民街|Yau Man Street|c|8
+祐滿街|Yau Moon Street|g|
+祝運街|Chuk Wan Street|m|4
+神仙轍|The God Track|k|3
+神奇道|Magic Road|j|17
+神秀右脊||p|
+神秀左脊||p|
+神秀左脊新路||p|
+祠心路|Chi Sum Road|m|
+祥利街|Cheung Lee Street|c|
+祥和里|Cheung Woo Lane|b|3
+祥德里|Cheung Tak Lane|b|
+祥業街|Cheung Yip Street|i|21
+祥民道|Cheung Man Road|c|6
+福亨村徑|Fuk Hang Tsuen Path|k|2
+福亨村路|Fuk Hang Tsuen Road|k|7
+福亨村里|Fuk Hang Tsuen Lane|k|
+福佬村道|Fuk Lo Tsun Road|g|2
+福來里|Fuk Loi Lane|j|2
+福元街|Fuk Yuen Street|c|2
+福全街|Fuk Tsun Street|e|10
+福利街|Fuk Lee Street|e|10
+福和路|Fuk Wo Road|n|
+福喜街|Fuk Hi Street|l|28
+福塘道|Fuk Tong Road|i|6
+福壽里|Fuk Sau Lane|a|
+福安里|Fuk On Lane|a|
+福宏街|Fuk Wang Street|l|2
+福寧道|Fuk Ning Road|i|4
+福康街|Fook Hong Street|l|3
+福建子孫明路|Hokkien graves path|j|
+福德街|Fook Tak Street|l|4
+福恒街|Fuk Hang Street|l|2
+福日徑|Fook Yat Path|l|
+福榮街|Fuk Wing Street|f|15
+福樂徑|Fuk Lok Path|l|
+福欣街|Fuk Yan Street|l|
+福民路|Fuk Man Road|o|12
+福淘街|Fuk To Street|i|17
+福澤街|Fuk Chak Street|e|
+福田徑|Fuk Tin Path|l|
+福盛徑|Fuk Shing Path|l|
+福祥街|Fuk Cheung Street|g|
+福群道|Fuk Kwan Avenue|b|3
+福至街|Fuk Chi Street|g|2
+福興里|Fuk Hing Lane|b|
+福華街|Fuk Wa Street|f|15
+福蔭道|Fook Yum Road|c|
+福順街|Fuk Shun Street|l|5
+禧利街|Hillier Street|a|16
+禧福道|Hereford Road|g|4
+禮仁里|Lai Yan Lane|p|2
+禮芳街|Lai Fong Street|q|
+禮賢街|Lai Yin Street|b|3
+禮賢里|Lai Yin Lane|b|3
+禮頓道|Leighton Road|b|40
+禮頓里|Leighton Lane|b|2
+禾上墩街|Wo Sheung Tun Street|p|
+禾塘咀街|Wo Tong Tsui Street|q|17
+禾塘喵徑|Wo Tong Kong Meow Ridge|l|3
+禾寮坑路|Wo Liu Hang Road|p|4
+禾徑山路|Wo Keng Shan Road|m|5
+禾盛街|Wo Shing Street|p|
+禾秧脊||j|
+禾穗街|Wo Shui Street|p|2
+禾笛街|Wo Tik Street|j|5
+禾萬古道||n|3
+禾葵里|Wo Kwai Lane|q|3
+禾輋街|Wo Che Street|p|7
+禾香街|Wo Heung Street|p|2
+秀明道|Sau Ming Road|i|47
+秀竹園道|Sau Chuk Yuen Road|g|
+秀茂坪道|Sau Mau Ping Road|i|53
+秀華坊|Sau Wa Fong|b|5
+秀豐街|Sau Fung Street|i|4
+秀雅道|Sau Nga Road|i|4
+秀麗街|Sau Lai Street|i|
+科城路|Fo Shing Road|n|11
+科士街|Forbes Street|a|5
+科大廣場|HKUST Piazza|o|
+科學園路|Science Park Road|p|28
+科學館廣場|Science Museum Square|e|
+科學館徑|Science Museum Path|e|3
+科學館道|Science Museum Road|e|9
+科技大道東|Science Park East Avenue|p|3
+科技大道西|Science Park West Avenue|p|14
+科業街|Fo Yip Street|l|5
+科發道|Forfar Road|g|3
+科研路|Fo Yin Road|n|12
+科進路|Fo Chun Road|n|14
+租庇利街|Jubilee Street|a|9
+稔灣路|Nim Wan Road|l|12
+稔灣路|Nim Wan Road|k|12
+種植道|Plantation Road|a|4
+積信街|Chik Shun Street|p|2
+積壽里|Chik Sau Lane|p|
+積存街|Chik Chuen Street|p|5
+積富街|Chik Fu Street|p|3
+積德里|Chik Tak Lane|p|
+積泰里|Chik Tai Lane|p|
+積祿里|Chik Luk Lane|p|6
+積福街|Chik Fuk Street|p|12
+積財里|Chik Choi Lane|p|2
+積輝街|Chik Fai Street|p|5
+積運街|Chik Wan Street|p|14
+穎禮路|Wing Lai Road|o|10
+穎竹街|Wing Chuk Street|h|7
+穗禾路|Sui Wo Road|p|25
+穗豐里|Sui Fung Lane|p|
+窩仔街|Woh Chai Street|f|18
+窩打老道|Waterloo Road|g|99
+窩打老道|Waterloo Road|e|56
+窩美紅棉路|Wo Mei Hung Min Road|o|2
+窰圍街|Yiu Wai Street|p|3
+立和脊||m|
+立德里|Lap Tak Lane|b|3
+立法會道|Legislative Council Road|a|7
+童子街|Tung Chi Street|q|2
+童軍徑|Scout Path|e|
+竹園道|Chuk Yuen Road|h|29
+竹安里|Chuk On Lane|a|
+竹攸路|Chuk Yau Road|l|3
+竹桃徑|Oleander Path|l|
+竹洋路|Chuk Yeung Road|n|4
+竹篙灣公路|Penny's Bay Highway|j|14
+竹興里|Chuk Hing Lane|a|
+竹角路|Chuk Kok Road|o|
+竹連里|Chuk Lin Lane|a|
+符理善徑|Fraser Rise|b|
+符興街|Fu Hing Street|m|
+第一巷|First Lane|b|5
+第一街|1st Street|g|
+第一街|First Street|a|9
+第七街|7th Street|g|
+第三巷|Third Lane|b|3
+第三街|3rd Street|g|
+第三街|Third Street|a|17
+第九街|9th Street|g|
+第二巷|Second Lane|b|7
+第二街|2nd Street|g|
+第二街|Second Street|a|15
+第五街|5th Street|g|
+第八街|8th Street|g|
+第六街|6th Street|g|
+第十一街|11th Street|g|
+第十三街|13th Street|g|
+第十二街|12th Street|g|
+第十五街|15th Street|g|
+第十四街|14th Street|g|
+第十街|10th Street|g|
+第四街|4th Street|g|2
+筆架山道|Beacon Hill Road|g|7
+策馬特大道|Zermatt Avenue|m|
+筲箕灣東大街|Shau Kei Wan Main Street East|c|16
+筲箕灣道|Shau Kei Wan Road|c|53
+箕璉坊|Green Lane|b|10
+管制塔路|Control Tower Road|r|
+管翠路|Kwun Chui Road|k|5
+管青路|Kwun Tsing Road|k|7
+米埔南路|Mai Po South Road|l|6
+米埔隴路|Mai Po Lung Road|l|4
+米度適道|Middlesex Road|l|
+米萊諾大道|Milano Viale|l|
+米蘭徑|Michelia Path|l|
+米路斯徑|Melrose Avenue|l|
+粉嶺公路|Fanling Highway|l|7
+粉嶺公路|Fanling Highway|m|65
+粉嶺公路|Fanling Highway|n|39
+粉嶺樓路|Fan Leng Lau Road|m|15
+粉嶺繞道|Fanling Bypass|m|20
+粉嶺車站路|Fanling Station Road|m|8
+粉錦公路|Fan Kam Road|l|6
+粉錦公路|Fan Kam Road|m|18
+精緻臺|Beautiful Terrace|a|
+糖廠街|Tong Chong Street|c|8
+糖水道|Tong Shui Road|c|14
+糖街|Sugar Street|b|4
+約道|York Road|g|
+紅山道|Red Hill Road|d|6
+紅岃||k|
+紅林路|Hung Lam Drive|n|4
+紅梅谷自然教育徑|Hung Mui Kuk Nature Trail|p|
+紅梅谷路|Hung Mui Kuk Road|p|59
+紅梅路|Hung Mui Avenue|h|
+紅棉圍|Hung Min Court|l|4
+紅棉徑|Kapok Path|l|
+紅棉路|Cotton Tree Drive|a|38
+紅楓徑|Maple Drive|m|
+紅樂道|Hung Lok Road|g|8
+紅樹林浮橋|Mangrove Boardwalk|l|
+紅橋||m|2
+紅橋|Red Bridge|k|
+紅橋里|Hung Kiu Lane|p|
+紅磡南道|Hung Hom South Road|g|18
+紅磡繞道|Hung Hom Bypass|e|53
+紅磡道|Hung Hom Road|g|22
+紅花嶺郊遊徑|Robin’s Nest Country Trail|m|9
+紅花徑|Hibiscus Path|l|
+紅花磡路|Hung Fa Hom Road|l|
+紅荔道|Hung Lai Road|e|9
+紅荷路|Lotus Road|l|
+紅菱街|Hung Ling Street|g|3
+紅鸞道|Hung Luen Road|g|29
+納柏徑|Napa Avenue|l|
+納沙泰爾大道|Neuchatel Avenue|m|
+純陽北脊||m|
+純陽南脊||n|
+索罟灣第一街|Sok Kwu Wan First Street|r|
+索罟灣第三街|Sok Kwu Wan Third Street|r|
+索罟灣第二街|Sok Kwu Wan Second Street|r|
+紫來里|Tsz Loi Lane|i|
+紫崗橋|Tsz Kong Bridge|d|
+紫檀路|Rose Wood Road|l|
+紫田右脊||k|
+紫田路|Tsz Tin Road|k|8
+紫羅蘭山徑|Tsz Lo Lan Shan Path|d|18
+紫荊北路|Bauhinia Road North|l|2
+紫荊南路|Bauhinia Road South|l|
+紫荊東路|Bauhinia Road East|l|2
+紫荊西路|Bauhinia Road West|l|3
+紫葳路|Tse Wai Avenue|h|4
+紫薇街|Tsz Mi Alley|a|
+紫藤路|Wistaria Road|f|
+紫蘭徑|Orchid Path|l|
+紫麟路|Tsz Lun Road|k|7
+細山路|Sai Shan Road|q|10
+結志街|Gage Street|a|4
+統一碼頭道|Pier Road|a|6
+絲帶路不通||r|
+綠怡徑|Monte Path|p|2
+綠悠徑|Nature Walk|d|2
+綠柳路|Luk Lau Avenue|h|4
+維園道|Victoria Park Road|b|36
+維園道天橋|Victoria Park Road flyover|b|6
+維狄雅徑|Victoriana Avenue|l|
+維翰路|Wai Hon Road|m|
+綵排道|Rehearsal Road|j|
+綿發街|Min Fat Street|b|
+緊急救援西路|ERS West Road|l|3
+緬甸臺|Minden Row|e|2
+練松柏路|C. P. Lin Way|d|
+繁華街|Fan Wa Street|i|2
+繼園臺|Kai Yuen Terrace|c|
+繼園街|Kai Yuen Street|c|9
+纜車徑|Tramway Path|a|5
+纜車里|Tramway Lane|a|2
+缸瓦甫路|Kong Nga Po Road|m|13
+置嘉里|Chi Ka Lane|m|
+置富徑|Chi Fu Close|d|8
+置富道|Chi Fu Road|d|34
+置榮徑|Chi Wing Close|m|
+置福圍|Chi Fuk Circuit|m|7
+置華里|Chi Wa Lane|m|4
+羅便臣道|Robinson Road|a|75
+羅富國徑|Northcote Close|d|3
+羅湖橋|Lo Wu Bridge|m|2
+羅湖道|Lo Wu Station Road|m|4
+羅漢峽|Law Hon Hap|r|
+羅漢脊|Law Hon Ridge|r|
+羅福道|Norfolk Road|g|2
+羅素街|Russell Street|b|13
+羅芳橋|Lo Fong Bridge|m|
+羅馬廣場|Amphitheatre|l|
+羌山郊遊徑|Keung Shan Country Trail|r|10
+美光街|Mei Kwong Street|g|
+美冬大道|Mouton Avenue|l|
+美利道|Murray Road|a|9
+美善同道|Maidstone Road|g|3
+美善同里|Maidstone Lane|g|2
+美國小鎮大街|Main Street, U.S,A,|r|6
+美女梳妝脊||l|
+美女照鏡墓穴古道||m|
+美孚迴旋處|Mei Foo Roundabout|q|3
+美安街|Mei On Street|e|
+美德街|Mei Tak Street|o|3
+美新里|Mei Sun Lane|n|
+美景徑|Scenic Villa Drive|d|3
+美景街|Mei King Street|g|6
+美東街|Mei Tung Street|r|2
+美樂里|Mei Lok Lane|k|2
+美湖路|Mei Wu Road|n|2
+美源街|Mei Yuen Street|o|3
+美滿里|Mei Mun Lane|p|
+美環街|Mei Wan Street|j|23
+美田路|Mei Tin Road|p|64
+美福街|Mei Fuk Street|o|
+美禾圍|Mei Wo Circuit|p|2
+美臣里|Mason's Lane|a|
+美芳街|Mei Fong Street|q|
+美荔道|Mei Lai Road|f|20
+美裕街|Mei Yu Street|o|5
+美輝街|Mei Fai Street|p|6
+美青路|Mei Ching Road|q|7
+美食道|Food Court|j|
+羗山道|Keung Shan Road|r|6
+羗山郊遊徑|Keung Shan Country Trail|r|
+羗牛脊||r|
+義德道|Ede Road|g|9
+義懷徑|Yee Wai Path|j|
+義本道|Eastbourne Road|g|
+羲皇臺|Hee Wong Terrace|a|
+翔天中路|Sky Plaza Road Central|r|8
+翔天北路|Sky Plaza Road North|r|
+翔天南路|Sky Plaza Road South|r|
+翔天徑|Sky Plaza Drive|r|3
+翔天路|Sky Plaza Road|r|19
+翔東路|Cheung Tung Road|j|7
+翔東路|Cheung Tung Road|r|10
+翠和里|Chui Wo Lane|n|5
+翠善街|Chui Shin Street|o|8
+翠塘路|Chui Tong Road|o|7
+翠屏道|Tsui Ping Road|i|35
+翠嶺路|Chui Ling Road|o|42
+翠嶺里|Chui Ling Lane|o|2
+翠巒大道|Hillside Avenue|l|
+翠巒路|High View Road|p|
+翠怡街|Chui Yi Street|n|3
+翠景街|Tsui King Street|c|2
+翠杏街|Chui Hang Street|c|
+翠松路|Pinaceae Drive|l|
+翠柏路|Cypress Drive|l|3
+翠桐里|Chui Tung Lane|l|3
+翠樂街|Chui Lok Street|n|8
+翠樺道|Boulevard de Forêt|n|2
+翠欣街|Chui Yan Street|p|5
+翠灣街|Tsui Wan Street|c|9
+翠琳路|Tsui Lam Road|o|9
+翠田街|Chui Tin Street|p|29
+翠福路|Chui Fuk Road|k|
+翠竹街|Chui Chuk Street|h|6
+翠群徑|Chui Kwan Drive|r|9
+翠興街|Tsui Hing Street|i|2
+翠鳳街|Tsui Fung Street|h|
+翡翠道|Fei Tsui Road|c|26
+翡翠里|Jade Lane|o|
+耀星街|Yiu Sing Street|a|14
+耀東街|Yiu Tung Street|f|2
+耀榮街|Yiu Wing Street|q|2
+耀榮里|Yiu Wing Lane|q|
+耀沙路|Yiu Sha Road|p|14
+耀興道|Yiu Hing Road|c|19
+耀華街|Yiu Wa Street|b|3
+老圍路|Lo Wai Road|j|5
+老沙路街|Rozario Street|a|
+老虎坑東橫山徑||k|
+老虎跳牆脊||k|2
+老虎頭郊遊徑|Lo Fu Tau Country Trail|r|2
+老龍坑街|Lo Lung Hang Street|g|4
+耶利哥路|Jericho Road|m|
+聖佛蘭士街|St. Francis Street|b|8
+聖保祿徑|St Paul Road|r|5
+聖十字徑|Holy Cross Path|c|3
+聖哥拉徑|Santa Clara Avenue|l|
+聖地牙哥徑|San Diego Avenue|l|
+聖士提反里|St. Stephen's Lane|a|5
+聖家路|Shing Ka Road|r|
+聖巴拿徑|Santa Barbara Avenue|l|
+聖梵哥徑|San Francisco Avenue|l|
+聖約翰里|St. John's Lane|g|
+聖若瑟徑|St. Joseph's Path|a|
+聖雅各福群會私人車道||b|
+聚文街|Tsui Man Street|b|4
+聚星路|Tsui Sing Road|l|10
+聚賢里|Tsui In Lane|b|
+聚魚道|Chui Yu Road|f|13
+聯仁街|Luen Yan Street|j|18
+聯合路|United Road|p|4
+聯合道|Junction Road|g|38
+聯合院道|United Crescent|p|
+聯和道|Luen Wo Road|m|5
+聯安街|Luen On Street|m|11
+聯安街|Luen On Street|i|6
+聯富街|Luen Fu Street|m|
+聯康里|Luen Hong Lane|k|
+聯捷街|Luen Chit Street|m|5
+聯接街|Joint Street|q|7
+聯昌街|Luen Cheong Street|m|3
+聯泰街|Luen Tai Street|k|4
+聯發街|Luen Fat Street|m|3
+聯發街|Lun Fat Street|b|4
+聯益街|Luen Yick Street|m|2
+聯盛街|Luen Shing Street|m|2
+聯福道|Renfrew Road|g|15
+聯興街|Luen Hing Street|m|4
+聯興街|Luen Hing Street|b|
+聯誼路|Luen Yee Road|h|
+聯運街|Luen Wan Street|e|5
+聶歌信山道|Mount Nicholson Road|b|
+肇堅里|Shiu Kin Lane|b|
+肇輝臺|Shiu Fai Terrace|b|6
+肥仔脊||j|
+肥佬脊||j|
+肥佬脊護土牆繞道||j|
+肥婆脊||j|
+肯辛頓徑|Kensington Path|m|
+育才道|Yuk Choi Road|e|13
+育群街|Yuk Kwan Street|h|
+育賢坊|College View|a|3
+育青里|Yuk Tsing Lane|k|
+脫硫路|FGD Road|k|3
+臨利街|Lam Lee Street|i|
+臨樂街|Lam Lok Street|i|2
+臨澤街|Lam Chak Street|i|2
+臨福街|Lam Fook Street|i|2
+臨興街|Lam Hing Street|i|10
+臨華街|Lam Wah Street|i|
+臨豐街|Lam Fung Street|i|6
+自然大揭秘|Emerald Trail|d|2
+自由道|Liberty Avenue|g|2
+至善街|Chi Shin Street|o|28
+舂磡角道|Chung Hom Kok Road|d|17
+舅娘脊||n|
+興仁街|Hing Yan Street|g|
+興利街|Hing Lee Street|r|
+興和街|Hing Wo Street|d|2
+興安里|Hing On Lane|k|
+興富街|Hing Fu Street|k|6
+興寧路|Hing Ning Road|q|16
+興才街|Hing Choi Street|k|3
+興旺街|Hing Wong Street|k|2
+興業街|Hing Yip Street|i|
+興民街|Hing Man Street|c|5
+興漢道|Hing Hon Road|a|
+興發街|Hing Fat Street|b|26
+興盛路|Hing Shing Road|q|6
+興翼橋||c|2
+興芳路|Hing Fong Road|q|73
+興華街|Hing Wah Street|f|31
+興華街西|Hing Wah Street West|f|62
+興貴街|Hing Kwai Street|k|23
+興賢街|Hing Yin Street|g|
+興隆後街|Hing Lung Back Street|r|
+興隆東街|Hing Lung Lane East|a|
+興隆正街|Hing Lung Main Street|r|
+興隆街|Hing Lung Street|a|2
+興隆西街|Hing Lung Lane West|a|3
+舊墟直街|Kau Hui Chik Street|n|
+舊實驗室路|Old Lab Road|d|
+舊山頂道|Old Peak Road|a|13
+舊東涌道|Old Tung Chung Road|r|11
+舊薄扶林道|Old Pok Fu Lam Road|a|
+舊金山徑|San Francisco Path|g|
+舒梨道|Surrey Lane|g|3
+航天城交匯處|Sky City Interchange|r|11
+航天城東路|Sky City Road East|r|25
+航天城第一街|First Sky Street|r|3
+航天城第三街|Third Sky Street|r|8
+航天城第二街|Second Sky Street|r|6
+航天城路|Sky City Road|r|16
+航天走廊|Airportcity Link|r|
+航天走廊行人天橋系統||r|
+航展道|Airport Expo Boulevard|r|22
+航膳中路|Catering Road Central|r|3
+航膳東路|Catering Road East|r|14
+航膳西路|Catering Road West|r|31
+般咸道|Bonham Road|a|67
+船塢里|Shipyard Lane|c|4
+船景街|Shung King Street|g|14
+船澳街|Dock Street|g|2
+船灣淡水湖郊遊徑|Plover Cove Reservoir Country Trail|m|2
+船灣淡水湖郊遊徑|Plover Cove Reservoir Country Trail|n|9
+船街|Ship Street|b|7
+艇街|Boat Street|c|
+良信街|Leung Shun Street|k|
+良康里|Leung Hong Lane|k|
+良德街|Leung Tak Street|k|3
+良才里|Leung Choi Lane|k|2
+良梅河堤路|Leung and Mui Promenade|o|
+良業街|Leung Yip Street|l|
+良泰里|Leung Tai Lane|k|
+良範里|Leung Fan Lane|q|
+良運街|Leung Wan Street|k|5
+艷馬道|Emma Avenue|g|
+艾維奧大道|Avio Boulevard|l|2
+芙蓉健康徑|Fu Yung Path|j|
+芙蓉別東脊||o|
+芙蓉山路|Fu Yung Shan Road|j|9
+芙蓉徑|Lily Path|l|
+芙蓉街|Fu Yung Street|j|2
+芝古臺|Chico Terrace|a|
+芝麻坑路|Chi Ma Hang Road|r|
+芝麻灣越野單車徑|Chi Ma Wan Mountain Bike Trail|r|
+芝麻灣道|Chi Ma Wan Road|r|12
+芝麻灣郊遊徑|Chi Ma Wan Country Trail|r|15
+芬尼街|Finnie Street|c|5
+芬梨徑|Findlay Path|a|
+芬梨道|Findlay Road|a|
+芭丹娜徑|Pasadena Avenue|l|
+花圃街|Fa Po Street|f|2
+花園大道|Arles Street|k|
+花園徑|Monterey Drive|l|
+花園街|Fa Yuen Street|e|14
+花園道|Garden Road|a|23
+花墟徑|Flower Market Path|e|
+花墟道|Flower Market Road|e|4
+花屏路|Fa Peng Road|r|3
+花朗古道||k|2
+花香爐北脊||k|
+花香爐東脊||k|
+花香爐西脊||k|
+芳園路|Fong Yuen Road|j|6
+芳田美徑|Fong Tin Mei Path|q|3
+芳華里|Fong Wah Lane|h|
+苗三古道|Miu Sam Accient Trail|m|17
+苗力賢路|Murray Road|b|
+苗圃徑|Nursery Path|p|2
+苗金古道||n|
+苗鍾徑|Mills & Chung Path|d|3
+英才徑|Ying Choi Path|g|
+英皇道|King's Road|c|99
+英華臺|Ying Wa Terrace|a|3
+英華街|Ying Wa Street|f|3
+英輝臺|Ying Fai Terrace|a|6
+茂林街|Mau Lam Street|e|
+茂田里|Mau Tin Lane|o|
+茂蘿街|Mallory Street|b|3
+茂蠔古道||o|3
+范信達道|Fessenden Road|g|
+茅坪老屋古道|Mau Ping Lo Uk Ancient Trail|p|
+茅莆路|Mau Po Road|o|
+茜發道|Sin Fat Road|i|18
+茵娜大道|Enna Boulevard|l|2
+茵羅洛斯大道|Helorus Boulevard|l|
+茵翠街|Yan Tsui Street|c|2
+茶壺咀脊|Cha Wu Tsui Ridge|r|
+茶果嶺大街|Cha Kwo Ling Main Street|i|
+茶果嶺道|Cha Kwo Ling Road|i|83
+茶田古道||j|
+茶花徑|Camelia Path|l|
+荃富街|Tsuen Fu Street|j|5
+荃景圍|Tsuen King Circuit|j|64
+荃景圍天橋|Tsuen King Circuit Flyover|j|2
+荃業街|Tsuen Yip Street|j|5
+荃榮街|Tsuen Wing Street|j|5
+荃樂街|Tsuen Lok Street|j|2
+荃灣公園緩跑徑|Tsuen Wan Park Jogging Track|j|
+荃灣街市街|Tsuen Wan Market Street|j|12
+荃灣路|Tsuen Wan Road|q|71
+荃興徑|Tsuen Hing Path|j|
+荃華街|Tsuen Wah Street|j|2
+荃貴街|Tsuen Kwai Street|j|2
+荃錦交匯處|Tsuen Kam Interchange|j|13
+荃錦公路|Route Twisk|l|34
+荃錦公路|Route Twisk|j|23
+荃錦自然教育徑|Twisk Nature Trail|j|3
+荃青交匯處|Tsuen Tsing Interchange|j|12
+草園街|Cho Yuen Street|i|
+草城林徑||j|2
+荒廢村徑需穿林||j|
+荔安里|Lai On Lane|a|3
+荔寶路|Lai Po Road|f|28
+荔峰街|Lai Fung Street|q|2
+荔崗街|Lai Kong Street|q|
+荔康街|Lai Hong Street|f|4
+荔景山路|Lai King Hill Road|q|67
+荔枝北路|Lychee Road North|l|
+荔枝南路|Lychee Road South|l|4
+荔枝嶺路|Lai Chi Ling Road|q|3
+荔枝東路|Lychee Road East|l|4
+荔枝窩自然步道|Lai Chi Wo Nature Trail|m|10
+荔枝莊古道||n|2
+荔枝莊地質步道|Lai Chi Chong Geotour Route|n|
+荔枝西路|Lychee Road West|l|
+荔枝角公園露天劇場|Lai Chi Kok Park Amphitheatre|f|
+荔枝角道|Lai Chi Kok Road|f|97
+荔枝里|Lychee Lane|l|2
+荔灣道|Lai Wan Road|f|15
+荔盈街|Lai Ying Street|f|9
+荔蛤古道||m|6
+荔谷古道||m|3
+荷塘道|Hawthorn Road|b|2
+荷李活道|Hollywood Road|a|25
+荷花徑|Lotus Path|l|
+荷蘭徑|Dutch Lane|b|4
+荷蘭街|Holland Street|a|
+莊士敦道|Johnston Road|b|59
+莎文杜徑|Sacramento Avenue|l|
+莫遮輋路|Mok Tse Che Road|o|2
+莫里茲大道|Moritz Avenue|m|
+菁裕徑|Ching Yu Path|l|2
+菠蘿壩自然教育徑|Pineapple Dam Nature Trail|j|9
+菠蘿輋徑|Po Lo Che Path|o|
+菠蘿輋路|Po Lo Che Road|o|6
+菩提街|Lime Street|e|
+華信街|Wa Shun Street|g|2
+華倫街|Warren Street|b|3
+華員徑|Wah Yuen Drive|q|2
+華安里|Wa On Lane|a|
+華容路|Wa Yung Road|o|
+華富道|Wah Fu Road|d|13
+華庭街|Wah Ting Street|d|3
+華康街|Wah Hong Street|d|2
+華廈街|Wah Ha Street|c|
+華思域徑|Worswick Way|b|
+華昌街|Wah Cheong Street|d|8
+華明路|Wah Ming Road|m|17
+華明里|Wah Ming Lane|m|
+華星街|Wah Sing Street|q|
+華景山路|Wah King Hill Road|q|3
+華景街|Wah King Street|d|10
+華林徑|Wah Lam Path|d|2
+華梓徑|Gmelina Path|l|
+華樂徑|Wah Lok Path|d|
+華歡街|Wa Fun Street|o|
+華永行人徑|BMCPC Footpath|o|6
+華池徑|Wah Chi Path|h|
+華泰路|Wa Tai Road|q|
+華瑤路|Wah Yiu Road|q|7
+華發街|Wah Fat Street|k|2
+華福街|Wa Fuk Street|o|2
+華翠街|Wah Chui Street|d|
+華興里|Wa Hing Lane|a|
+華荔徑|Wa Lai Path|q|2
+華蘭路|Westlands Road|c|8
+華豐街|Wa Fung Street|g|
+華貴道|Wah Kwai Road|d|6
+華里|Wa Lane|a|2
+華金徑||p|2
+華隆徑|Wah Lung Path|d|3
+菲利提諾大道|Ferentino Boulevard|l|
+菲林明道|Fleming Road|b|71
+萃文道|Sui Man Road|c|
+萃文里|Sui Man Lane|c|
+萃雲路|Sui Wan Road|m|4
+萊洞第六巷|LOI TUNG SIXTH LANE|m|
+萊茵河大道|Rhein Avenue|m|
+萊茵道|Boulevard de Cascade|n|3
+萬事達廣場|Mount Sterling Mall|f|
+萬安街|Man On Street|e|
+萬宜地質步道-破邊洲段|High Island Geo Trail - Po Pin Chau Section|o|
+萬宜里|Man Yee Lane|a|
+萬年街|Man Nin Street|o|7
+萬德徑||n|3
+萬茂臺|Monmouth Terrace|b|5
+萬茂里|Monmouth Path|a|2
+落山道|Lok Shan Road|g|9
+落禾沙里|Lok Wo Sha Lane|p|
+落馬洲徑|Lok Ma Chau Path|l|3
+落馬洲路|Lok Ma Chau Road|l|19
+葵仁路|Kwai Yan Road|q|18
+葵合街|Kwai Hop Street|q|
+葵和街|Kwai Wo Street|q|2
+葵喜街|Kwai Hei Street|q|11
+葵坳山橫山徑||o|
+葵孝街|Kwai Hau Street|q|
+葵安道|Kwai On Road|q|5
+葵定路|Kwai Ting Road|q|2
+葵富路|Kwai Foo Road|q|19
+葵康街|Kwai Hong Street|q|
+葵德街|Kwai Tak Street|q|2
+葵昌路|Kwai Cheong Road|q|3
+葵景路|Kwai King Road|q|2
+葵榮路|Kwai Wing Road|q|
+葵樂街|Kwai Lok Street|q|
+葵泰路|Kwai Tai Road|q|21
+葵涌交匯處|Kwai Chung Interchange|q|13
+葵涌道|Kwai Chung Road|q|99
+葵涌醫院道|Kwai Chung Hospital Road|q|10
+葵涌金山郊野徑||q|2
+葵發路|Kwai Fat Road|q|
+葵益道|Kwai Yik Road|q|9
+葵盛圍|Kwai Shing Circuit|q|23
+葵福路|Kwai Fuk Road|q|60
+葵秀路|Kwai Sau Road|q|
+葵義路|Kwai Yi Road|q|22
+葵聯路|Kwai Luen Road|q|18
+葵興路|Kwai Hing Road|q|2
+葵葉街|Kwai Yip Street|q|
+葵裕街|Kwai Yue Street|q|3
+葵裕里|Kwai Yue Lane|q|
+葵豐街|Kwai Fung Crescent|q|
+葵青慶回歸健康徑|Kwai Tsing Celebration of Reunification Health Trail|q|11
+葵青慶回歸教育徑|Kwai Tsing Celebration of Reunification Education Trail|q|8
+葵青路|Kwai Tsing Road|q|62
+葵順街|Kwai Shun Street|q|
+蒙尼卡徑|Santa Monica Avenue|l|
+蒙特勒大道|Montreux Avenue|m|
+蒙特萊徑|Monterey Avenue|l|
+蒲台郊遊徑|Po Toi Country Trail|r|5
+蒲崗村道|Po Kong Village Road|h|66
+蒲崗村道公園緩跑徑|Po Kong Village Road Park Jogging Track|h|
+蒲崗里|Po Kong Lane|h|
+蒲慈里|Po Tsz Lane|h|
+蒲明里|Po Ming Lane|h|2
+蒲景里|Po King Lane|h|
+蒲田里|Po Tin Lane|h|
+蒲良里|Po Leung Lane|h|2
+蒲芳里|Po Fong Lane|h|
+蒲英里|Po Ying Lane|h|
+蒲蕙里|Po Wai Lane|h|
+蒲蘅里|Po Hang Lane|h|
+蒲飛徑|Pokfield Path|a|2
+蒲飛路|Pokfield Road|a|11
+蒲魯賢徑|Brewin Path|a|3
+蓬萊徑|Pung Loi Avenue|o|14
+蓬萊路|Pung Loi Road|o|14
+蓮坪路|Lin Ping Road|r|4
+蓮椏走廊||j|
+蓮竹路|Lin Chuk Road|m|
+蓮花宮東街|Lin Fa Kung Street East|b|2
+蓮花宮西街|Lin Fa Kung Street West|b|2
+蓮花街|Lily Street|b|
+蓮苑徑|Lin Yuen Path|o|4
+蓮麻坑路|Lin Ma Hang Road|m|47
+蓮麻坑路交匯處|Lin Ma Hang Road Interchange|m|
+蓮麻坑郊遊徑|Lin Ma Hang Country Trail|m|9
+蔡意橋路|Choi Yee Bridge Road|k|3
+蔴埔坪道|Ma Po Ping Road|r|4
+蕉徑路|Tsiu Keng Road|m|3
+蕙荃路|Wai Tsuen Road|j|23
+蕪湖街|Wuhu Street|g|23
+薄扶林水塘道|Pok Fu Lam Reservoir Road|d|12
+薄扶林輸水管|Pok Fu Lam Conduit|d|3
+薄扶林道|Pok Fu Lam Road|d|99
+薈然徑|Wai Yin Path|g|
+藍地交匯處|Lam Tei Interchange|k|68
+藍地大街|Lam Tei Main Street|k|4
+藍地石礦場脊||k|3
+藍塘道|Blue Pool Road|b|45
+藍橋|Blue Bridge|d|
+藍田交匯處|Lam Tin Interchange|i|4
+藍田晨運徑|Lam Tin Morning Walk Trail|i|3
+藍田街|Lam Tin Street|q|
+藍鐘路|Lam Chung Avenue|h|9
+藝術廣場天橋|Artist Square Bridge|e|
+藤竹徑||p|
+蘅安徑|Capeland Drive|r|2
+蘅暉徑|Capevale Drive|r|2
+蘅欣徑|Caperidge Drive|r|6
+蘇打蘭街|Sutherland Street|a|
+蘇杭街|Jervois Street|a|4
+蘇黎世大道|Zurich Avenue|m|2
+蘭杜街|Landale Street|b|3
+蘭桂坊|Lan Kwai Fong|a|
+蘭秀道|Nassau Street|f|6
+蘭花街|Orchid Street|f|
+蘭芳道|Lan Fong Road|b|5
+蘭開夏道|Lancashire Road|g|4
+虎地坳道|Fu Tei Au Road|m|
+虎地郊遊徑|Fu Tei Country Trail|k|3
+虎坑路|Fu Hang Road|k|3
+虎峽谷徑||k|2
+虎徑||o|2
+虎踪古道||o|4
+虎蹤徑|Tiger Path|j|
+蚺蛇北脊||o|
+蚺蛇西脊||o|
+蛇鼠脊||l|
+蜂箱徑||p|2
+蜆殼街|Shell Street|b|2
+蜜果徑|Jackfruit Jaunt|n|
+蝦公坑反彈||j|2
+蝦尾新村路|Ha Mei San Tsuen Road|l|9
+蝴蝶山徑|Wu Tip Shan Path|m|14
+蝴蝶山路|Wu Tip Shan Road|m|5
+蝴蝶徑|Butterfly Path|n|
+蝴蝶谷道|Butterfly Valley Road|f|13
+蝶景路|Tip King Road|k|8
+蟠龍道|Broom Road|b|6
+蟬聯街|Shim Luen Street|g|
+蠔洲路|Ho Chau Road|l|
+蠔涌北路|Ho Chung North Road|o|
+蠔涌古道|Ho Chung Ancient Trail|o|
+蠔涌路|Ho Chung Road|o|5
+行善里|Hang Shin Link|p|5
+行政路|Administration Road|l|2
+行政路|Administration Road|r|
+行政道|Administration Road|r|6
+衍慶街|Yin Hing Street|h|3
+街市街|Market Street|m|
+街市街|Market Street|e|2
+衙前圍道|Nga Tsin Wai Road|g|13
+衙前塱道|Nga Tsin Long Road|g|2
+衛信道|Wilson Road|b|3
+衛和街|Wai Wo Street|m|
+衛城道|Castle Road|a|11
+衛城里|Castle Lane|a|
+衛奕信徑第10段|Wilson Trail Section 10|n|3
+衛奕信徑第1段|Wilson Trail Section 1|d|7
+衛奕信徑第2段|Wilson Trail Section 2|c|7
+衛奕信徑第3段|Wilson Trail Section 3|o|7
+衛奕信徑第3段|Wilson Trail Section 3|i|
+衛奕信徑第4段|Wilson Trail Section 4|o|7
+衛奕信徑第5段|Wilson Trail Section 5|p|4
+衛奕信徑第6段|Wilson Trail Section 6|p|11
+衛奕信徑第7段|Wilson Trail Section 7|n|5
+衛奕信徑第7段|Wilson Trail Section 7|j|6
+衛奕信徑第8段|Wilson Trail Section 8|n|12
+衛奕信徑第9段|Wilson Trail Section 9|m|
+衛奕信徑第九段|Wilson Trail Section 9|n|13
+衛平坊|Wai Ping Close|m|2
+衛星街|Satellite Street|o|
+衛理徑|Wylie Path|e|3
+衛理道|Wylie Road|e|15
+衛環里|Wai Wan Lane|g|
+衞奕信徑第九段|Wilson Trail Section 9|n|2
+衞奕信徑第八段|Wilson Trail Section 8|n|8
+衞奕信徑第十段|Wilson Trail Section 10|m|2
+衡州道|Hampshire Road|g|
+裕景坊|Yu King Square|l|10
+裕東路|Yu Tung Road|r|29
+裕榮徑|Yu Wing Path|l|2
+裕民坊|Yue Man Square|i|
+裕泰路|Yu Tai Road|m|2
+裴樂士道|Price Road|b|4
+製冷道|Chiller Place|r|
+西九龍公路|West Kowloon Highway|e|48
+西九龍公路|West Kowloon Highway|f|26
+西九龍走廊|West Kowloon Corridor|f|16
+西九龍走廊西|West Kowloon Corridor West|e|7
+西元里|Sai Yuen Lane|c|
+西區海底隧道|Western Harbour Crossing|e|19
+西坑徑||l|
+西城路|West City Road|g|
+西堤|West Embankment|c|2
+西堤街|Sai Tai Street|l|
+西安街|Sai On Street|d|2
+西安里|Sai On Lane|a|2
+西寧街|Sai Ning Street|a|15
+西尾道|West End Path|a|
+西市街|Sai See Street|a|
+西康里|Sai Hong Lane|a|
+西摩臺|Seymour Terrace|a|3
+西摩道|Seymour Road|a|15
+西樓角路|Sai Lau Kok Road|j|25
+西橋|West Bridge|g|3
+西橫巷|Sai Wang Lane|o|
+西沙路|Sai Sha Road|n|62
+西沙路|Sai Sha Road|p|94
+西沙路|Sai Sha Road|o|3
+西洋菜北街|Sai Yeung Choi Street North|f|8
+西洋菜南街|Sai Yeung Choi Street South|e|22
+西洋菜里|Sai Yeung Choi Lane|f|
+西消防街|Western Fire Services Street|a|9
+西湖里|Sai Woo Lane|a|2
+西源里|Sai Yuen Lane|a|3
+西溪路|Sai Kai Road|l|4
+西灣河街|Sai Wan Ho Street|c|6
+西灣炮台晨運徑|Sai Wan Fort Morning Trail|c|
+西灣臺|Sai Wan Terrace|c|3
+西灣路|Sai Wan Road|r|3
+西碼頭道|West Wharf Road|r|
+西祥街|Sai Cheung Street|a|2
+西祥街北|Sai Cheung Street North|a|6
+西翼路|West Wing Walk|d|
+西興里|Sai Hing Lane|a|3
+西草灣路|Sai Tso Wan Road|q|11
+西菁徑|Sai Ching Path|l|
+西菁街|Sai Ching Street|l|3
+西華上路||l|
+西華路||l|2
+西華里|Sai Wa Lane|a|
+西蒙徑|San Simeon Avenue|l|
+西蓮花塔脊||r|2
+西街|Sai Street|a|2
+西裕徑|Sai Yu Path|l|4
+西裕街|Sai Yu Street|l|3
+西谷道|Selkirk Road|g|
+西貢元洲街|Sai Kung Yuen Chau Street|o|
+西貢公路|Hiram's Highway|o|55
+西貢大街|Sai Kung Tai Street|o|2
+西貢正街|Sai Kung Main Street|o|
+西貢海傍廣場|Sai Kung Hoi Pong Square|o|2
+西貢海傍街|Sai Kung Hoi Pong Street|o|2
+西貢萬宜路|Sai Kung Man Yee Road|o|5
+西貢街|Saigon Street|e|12
+西貢西灣路|Sai Kung Sai Wan Road|o|6
+西貢道|Sai Kung Road|o|
+西貢鄉事會里|Sai Kung Rural Committee Lane|o|3
+西貢醫局街|Sai Kung Yee Kuk Street|o|
+西路|Western Road|k|2
+西邊街|Western Street|a|26
+西邨路|Sai Chuen Road|f|6
+西馬肚左壁棧道||p|
+西龍脊||r|
+親仁街|Chun Yan Street|h|3
+親民街|Chan Man Street|o|2
+覺士道|Cox's Road|e|2
+觀坪路|Kwun Ping Road|p|4
+觀塘晨運徑|Kwun Tong Fitness Trail|i|2
+觀塘繞道|Kwun Tong Bypass|i|72
+觀塘道|Kwun Tong Road|i|99
+觀塘道下通道|Kwun Tong Road underpass|i|16
+觀景路|Scenic Road|r|32
+觀沙徑|Kwun Sha Path|p|
+觀海徑|Kwun Hoi Path|d|11
+觀音灣路|Kwun Yam Wan Road|r|
+觀音脊||n|
+觀音街|Kun Yam Street|g|2
+角祥街|Kok Cheung Street|e|6
+記利佐治街|Great George Street|b|12
+詩歌舞街|Sycamore Street|e|14
+詹屋路|Chim Uk Road|n|
+誌烈徑|Chi Lit Path|o|
+誠明徑|Cheng Ming Link|p|2
+諾士佛臺|Knutsford Terrace|e|2
+諾森伯倫路|Northumberland Avenue|l|2
+謝斐道|Jaffe Road|b|27
+譚公廟道|Tam Kung Temple Road|c|8
+譚公道|Tam Kung Road|g|9
+譚臣道|Thomson Road|b|14
+譚里|Tam Lane|a|
+警校道|Police School Road|d|5
+警署徑|Police Station Path|r|
+變壓器路|Transformer Road|k|
+谷亭街|Kuk Ting Street|l|6
+谷埔碼頭|Kuk Po Public Pier|m|
+谷柏道|Cooper Road|b|5
+谷鎖古道||m|4
+豉油街|Soy Street|e|17
+豐安街|Fung On Street|k|12
+豐年路|Fung Nin Road|l|3
+豐業街|Fung Yip Street|c|2
+豐樂里|Fung Lok Lane|l|
+豐物道|Fung Mat Road|a|14
+豐盈徑|Fung Ying Path|m|5
+豐盛街|Fung Shing Street|h|12
+豐石街|Fung Shek Street|p|5
+豐禾里|Fung Wo Lane|p|
+豐竹路|Fung Chuk Road|l|
+豐華街|Fung Wah Street|h|
+豐裕路|Fung Yu Road|l|
+豐運路|Fung Wan Road|n|6
+豐順街|Fung Shun Street|p|4
+象山橫山徑||h|2
+象山邨東路|Cheung Shan Estate Road East|j|7
+象山邨西路|Cheung Shan Estate Road West|j|15
+象額脊||n|
+象鼻山路|Cheung Pei Shan Road|j|70
+象鼻山路|Cheung Pei Shan Road|q|28
+貓頭鷹脊||i|
+貝沙山徑|Bel-air Peak Rise|d|
+貝沙山道|Bel-air Peak Avenue|d|7
+貝沙徑|Bel-air Rise|d|
+貝沙灣道|Bel-air Avenue|d|6
+貝璐道|Peel Rise|d|4
+貝翠大道|Petrus Avenue|l|
+貨櫃碼頭南路|Container Port Road South|q|38
+貨櫃碼頭路|Container Port Road|q|28
+貨櫃路||m|
+貫華里|Koon Wah Lane|h|
+貴坪街|Kwai Peng Street|r|
+貴妃徑||p|
+貴州街|Kwei Chow Street|g|8
+貴池徑|Kwai Chi Path|h|
+貴翠街|Kwai Tsui Street|c|
+貿業路|Mau Yip Road|o|15
+貿泰路|Mau Tai Road|o|4
+賀良里|Holland Close|b|
+資訊道|Information Crescent|d|17
+賈炳達道|Carpenter Road|g|13
+賓吉道|Plunkett's Road|a|5
+賢居里|In Ku Lane|a|
+賢華街|Yen Wah Steps|b|2
+賤橋|Engineering Bridge|p|
+贊善里|Chancery Lane|a|
+贊端路|Tsan Tuen Road|r|
+赤柱古道|Old Stanley Road|d|9
+赤柱大街|Stanley Main Street|d|7
+赤柱峽道|Stanley Gap Road|d|2
+赤柱崗道|Stanley Mound Road|d|
+赤柱市場道|Stanley Market Road|d|
+赤柱新街|Stanley New Street|d|2
+赤柱村道|Stanley Village Road|d|17
+赤柱東引水道|Stanley Mound East Catchwater|d|7
+赤柱灘道|Stanley Beach Road|d|9
+赤柱西引水道|Stanley Mound West Catchwater|d|19
+赤柱連合道|Stanley Link Road|d|5
+赤鱲角南路|Chek Lap Kok South Road|r|27
+赤鱲角路|Chek Lap Kok Road|r|40
+赫德道|Hart Avenue|e|3
+赫蘭道|Headland Road|d|
+跑道南路|South Runway Road|r|54
+跑道東路|Runway Road East|r|11
+跑道西路|Runway Road West|r|4
+路|TRA1 Road|l|
+路德圍|Lo Tak Court|j|8
+躉場路|Tan Cheung Road|o|5
+車公廟路|Che Kung Miu Road|p|84
+車坪街|Che Ping Street|m|
+車廠主路|Main Depot Road|r|
+車站大道|Station Road|d|3
+車站環迴路北|Station Perimeter Road North|e|4
+車站環迴路南|Station Perimeter Road South|e|6
+車站環迴路東|Station Perimeter Road East|e|9
+車站路|Station Road|p|9
+軍器廠街|Arsenal Street|b|11
+軒尼詩道|Hennessy Road|b|73
+軒德蓀道|Henderson Road|b|7
+載德街|Tsoi Tak Street|b|4
+輋徑篤路|Che Keng Tuk Road|o|2
+輔仁街|Fu Yan Street|i|5
+農圃道|Farm Road|g|2
+迎康街|Ying Hong Street|r|3
+迎東路|Ying Tung Road|r|16
+迎樂路|Park Promenade|r|22
+迎海路|Waterfront Avenue|p|5
+迎禧路|Ying Hei Road|r|22
+迎運里|Ying Wan Lane|p|5
+迦密村街|Carmel Village Street|g|
+迪士尼道|Disney Way|j|6
+迪欣路|Inspiration Drive|j|15
+迪維尼亞大道|Diveria Boulevard|l|3
+述德街|Short Street|g|4
+迷椏走廊||m|
+通州街|Tung Chau Street|f|48
+通州西街|Tung Chau West Street|f|2
+通明街|Tung Ming Street|i|4
+通菜街|Tung Choi Street|e|23
+逢吉鄉路|Fung Kat Heung Road|l|
+逢源街|Fung Un Street|b|
+連城道|Lin Shing Road|c|7
+連德道|Lin Tak Road|i|21
+連接橋|Bridge Link|o|2
+連翔道|Lin Cheung Road|e|99
+連翔道|Lin Cheung Road|f|43
+連翔道地下行車道|Lin Cheung Road underpass|e|25
+連道|Link Road|b|4
+進德路|Progress Road|p|3
+進教圍|St. Francis Yard|b|4
+逸夫「神秘」小徑|Shaw "Secrets" Path|n|
+逸夫里|Shaw Lane|p|5
+逸東街|Yat Tung Street|r|12
+逸林坊|Kensington Square|l|
+逸林徑|Kensington Drive|l|
+逸林路|Kensington Avenue|l|
+逸林道|Kensington Road|l|
+逸林里|Kensington Lane|l|
+逸泰街|Yat Tai Street|p|5
+逸祥街|Yat Cheung Street|p|5
+逸華廣場|Mona Shaw Plaza|o|
+逸遙路|Yat Yiu Avenue|n|4
+逸雅里|Yat Nga Lane|n|6
+遊艇徑|Marina Drive|r|
+運亨路|Wan Hang Road|o|10
+運動場道|Playing Field Road|e|23
+運盈街|Wan Ying Street|b|4
+運盛街|Wan Shing Street|b|15
+運通街|Wun Tung Street|j|
+運隆路|Wan Lung Road|o|12
+運頭坊|Wan Tau Square|n|3
+運頭街|Wan Tau Street|n|14
+運頭角里|Wan Tau Kok Lane|n|5
+過背徑||l|
+過路灣路|Kwo Lo Wan Road|r|15
+道揚路|Dao Yang Road|m|
+道風山路|To Fung Shan Road|p|10
+達之路|Tat Chee Avenue|f|28
+達仁坊|Tat Yan Square|k|2
+達康路|Tat Hong Avenue|f|4
+達東路|Tat Tung Road|r|39
+達業里|Tat Yip Lane|p|2
+達洋路|Tat Yeung Road|q|3
+達福路|Tak Fuk Road|k|3
+達美路|Tat Mei Road|q|
+達輝徑|Tat Fai Path|l|
+達運道|Tat Wan Road|n|30
+遠洋里北|Yuen Yeung Lane North|g|
+遠洋里南|Yuen Yeung Lane South|g|
+適安街|Sik On Street|b|
+遮打道|Chater Road|a|56
+避險山路||n|
+避險棧道||j|
+邊境路|Border Fence Road|l|8
+邊境道路|Border Road|m|8
+邊寧頓街|Pennington Street|b|9
+邊界道路|Border Road|l|
+邊界道路|Border Road|m|14
+郝德傑道|Caldecott Road|f|6
+郭興里|Kwok Hing Lane|a|
+都會道|Metropolis Drive|e|36
+都爹利街|Duddell Street|a|9
+鄉事會坊|Heung Sze Wui Square|n|2
+鄉事會街|Heung Sze Wui Street|n|2
+鄉梓路|Heung Tsz Road|m|5
+鄧屋街|Tang Uk Street|q|
+酒莊大道|Vineyard Avenue|l|4
+酒街|Wine Street|l|
+醫局街|Yee Kuk Street|f|9
+醫局西街|Yee Kuk West Street|f|
+醫院徑|Hospital Path|a|2
+醫院道|Hospital Road|a|13
+里昂徑|Rue de Lyon|l|
+重士街|Jones Street|b|3
+重華路|Chung Wa Road|o|4
+野豬徑|Boa Vista|d|4
+金嘉街|Kam Ka Street|m|
+金坑路|Kam Hang Road|m|
+金城道|Kam Shing Road|g|4
+金夫人馳馬徑|Lady Clementi's Ride|d|10
+金山家樂徑|Kam Shan Family Walk|p|
+金山引水道|Golden Hill Catchwater|p|
+金山樹木研習徑|Kam Shan Tree Walk|p|
+金山路|Golden Hill Road|p|18
+金巴倫道|Cumberland Road|g|13
+金巴倫道;雅息士道|Cumberland Road; Essex Crescent|g|
+金巴利街|Kimberley Street|e|2
+金巴利道|Kimberley Road|e|10
+金律廣場|Golden Mean Plaza|j|
+金文泰道|Clementi Road|b|
+金松徑|Cedar Path|l|
+金桃徑|Prunus Path|l|
+金水北路|Kam Shui North Road|l|2
+金水南路|Kam Shui South Road|l|3
+金水路|Kam Shui Road|l|
+金池徑|Kam Chi Path|h|
+金沙坑右脊||k|
+金沙左坑右脊||k|
+金沙左坑左脊||k|
+金源里|Kam Yuen Lane|c|2
+金督馳馬徑|Sir Cecil's Ride|c|18
+金石徑||q|5
+金石脊||r|
+金祥坊|Kam Cheung Square|l|2
+金童脊||n|
+金竹北路|Golden Bamboo Road North|l|
+金竹東路|Golden Bamboo Road East|l|
+金竹里|Kam Chuk Lane|h|2
+金粟徑|Maize Path|l|
+金粟街|Consort Rise|d|7
+金翠路|Kam Chui Road|m|
+金華街|Kam Wa Street|c|2
+金融街|Finance Street|a|10
+金輝徑|Kam Fai Path|l|
+金錢南路|Kam Tsin South Road|m|3
+金錢徑|Kam Tsin Path|m|
+金錢路|Kam Tsin Road|m|6
+金鍾棧道||n|2
+金鐘道|Queensway|a|34
+金馬倫道|Cameron Road|e|3
+金馬倫里|Cameron Lane|e|2
+金馬麟山道|Mount Cameron Road|b|2
+金鳳街|Kam Fung Street|h|4
+金龍脊|Kam Lung Ridge|m|
+金龍臺|Dragon Terrace|b|
+針山橫山徑||p|11
+釣魚翁越野單車徑|High Junk Peak Mountain Bike Trail|o|5
+釣魚翁郊遊徑|High Junk Peak Country Trail|o|11
+鈞樂里|Kwan Lok Lane|l|
+鉛礦凹街|Yuen Kong Au Street|p|
+銀城街|Ngan Shing Street|p|31
+銀岬路|Silver Cape Road|o|
+銀巒路|Silver Crest Road|o|4
+銀幕街|Ngan Mok Street|b|3
+銀影路|Ngan Ying Road|o|3
+銀星徑|Silver Star Path|o|
+銀月里|Ngan Yuet Lane|i|
+銀杏徑|Ginkgo Drive|m|2
+銀杏路|Gingko Road|l|
+銀樹街|Ngan Shu Street|r|5
+銀池徑|Ngan Chi Path|h|
+銀池道|Boulevard de Fontaine|n|6
+銀河徑|Ngan Ho Path|h|2
+銀泉徑|Silver Stream Path|o|
+銀湖路|Silver Lake Road|o|
+銀漢街|Ngan Hon Street|g|2
+銀澳路|Ngan O Road|o|4
+銀石街|Ngan Shek Street|r|20
+銀竹里|Ngan Chuk Lane|h|2
+銀綫灣道|Silverstrand Beach Road|o|6
+銀臺路|Silver Terrace Road|o|2
+銀菊徑|Marigold Path|l|
+銀行街|Bank Street|a|3
+銀運路|Ngan Wan Road|r|7
+銀鑛灣路|Ngan Kwong Wan Road|r|8
+銀鳳街|Ngan Fung Street|h|2
+銅鑼灣山路|Tung Lo Wan Hill Road|p|10
+銅鑼灣道|Tung Lo Wan Road|b|29
+銘賢路|Ming Yin Road|m|11
+鋼綫灣道|Kong Sin Wan Road|d|
+鋼線灣徑|Telegraph Bay Path|d|
+錦上路|Kam Sheung Road|l|51
+錦匯路|Kam Wui Road|l|6
+錦壆路|Kam Pok Road|l|12
+錦壆路東|Kam Pok Road East|l|3
+錦壆路西|Kam Pok Road West|l|4
+錦屏街|Kam Ping Street|c|3
+錦山路|Kam Shan Road|n|
+錦慶路|Kam Hing Road|l|3
+錦東街|Kam Tung Street|r|3
+錦榮街|Kam Wing Street|h|
+錦江路|Kam Kong Road|l|
+錦河路|Kam Ho Road|l|59
+錦泰路|Kam Tai Road|l|8
+錦田公路|Kam Tin Road|l|77
+錦田市街|Kam Tin Shi Street|l|
+錦田繞道|Kam Tin Bypass|l|4
+錦石橋|Kam Shek Bridge|n|
+錦石路|Kam Shek Road|l|5
+錦綉大道北|Fairview Park Road North|l|
+錦綉大道南|Fairview Park Road South|l|8
+錦綉大道東|Fairview Park Road East|l|
+錦綉大道西|Fairview Park Road West|l|2
+錦綉花園大道|Fairview Park Boulevard|l|18
+錦繡交匯處|Fairview Park Interchange|l|9
+錦義路|Kam Yee Road|l|4
+錦英路|Kam Ying Road|p|17
+錦莆路|Kam Po Road|l|8
+錫安大道|Zion Boulevard|m|2
+錫降圍路|Sik Kong Wai Road|l|3
+錯誤小徑||r|
+鍋爐路東段|Boiler Road East|k|
+鍋爐路西段|Boiler Road West|k|
+鍾屋村橋|Chung Uk Tsuen Bridge|k|9
+鎮海路|Chun Hoi Road|j|
+鐘山台|Chung Shan Terrace|q|6
+鐘聲徑|Chung Sing Path|l|2
+鐵樹街|Tit Shu Street|e|4
+鐵行里|Tit Hong Lane|a|
+鐵路道|Rail Way|j|
+長仁巷|Cheung Yan Lane|r|
+長俊路|Cheung Tsun Road|r|
+長健路|Cheung Kin Road|r|
+長北路|Cheung Pak Road|r|3
+長坑路|Cheung Hang Road|q|7
+長城街|Cheung Shing Street|p|3
+長好街|Cheung Ho Street|q|
+長安里|Cheung On Lane|a|4
+長富街|Cheung Fu Street|r|
+長寧街|Cheung Ning Street|g|2
+長屻脊||r|
+長庚里|Cheung Kan Lane|a|
+長康街|Cheung Hong Street|c|4
+長徑||n|
+長排背||n|2
+長旺道|Cheung Wong Road|e|5
+長智巷|Cheung Chi Lane|r|
+長樂街|Cheong Lok Street|e|
+長沙大橋|Cheung Sha Bridge|r|
+長沙灣徑|Cheung Sha Wan Path|f|
+長沙灣道|Cheung Sha Wan Road|f|99
+長沙街|Changsha Street|e|2
+長洲家樂徑|Cheung Chau Family Walk|r|7
+長洲山頂道|Cheung Chau Peak Road|r|
+長洲山頂道西|Cheung Chau Peak Road West|r|3
+長洲教堂路|Cheung Chau Church Road|r|
+長洲東堤路|Cheung Chau Beach Road|r|2
+長洲西堤道|Cheung Chau Sai Tai Road|r|
+長洲醫院路|Cheung Chau Hospital Road|r|
+長洲電廠徑|Cheung Chau Electric Path|r|
+長洲體育路|Cheung Chau Sports Road|r|2
+長源路|Cheung Yuen Road|p|4
+長瀝尾街|Cheung Lek Mei Street|p|2
+長環街|Cheung Wan Street|q|6
+長發街|Cheung Fat Street|f|8
+長盛街|Cheung Shing Street|l|
+長碩路|Cheung Shek Road|r|
+長繩脊||p|
+長義街|Cheung Yee Street|f|3
+長茂街|Cheung Mou Street|f|3
+長荔街|Cheung Lai Street|f|5
+長裕街|Cheung Yue Street|f|2
+長貴路|Cheung Kwai Road|r|2
+長輝路|Cheung Fai Road|q|11
+長達路|Cheung Tat Road|q|4
+長隆街|Cheung Lung Street|q|
+長青公路|Cheung Tsing Highway|q|41
+長青隧道|Cheung Tsing Tunnel|q|2
+長順街|Cheung Shun Street|f|10
+門底||p|
+開平道|Hoi Ping Road|b|4
+開源道|Hoi Yuen Road|i|15
+閣麟街|Cochrane Street|a|9
+閩街|Min Street|e|
+關爺脊||m|
+關門口街|Kwan Mun Hau Street|j|18
+阜財街|Fau Tsoi Street|l|4
+阿佗脊||j|
+阿公岩村道|A Kung Ngam Village Road|c|8
+阿公岩村里|A Kung Ngam Village Lane|c|
+阿公岩道|A Kung Ngam Road|c|5
+陂頭古道||o|3
+除塵器道|Precipitator Road|r|
+除鹽系統道|Treatment Plant Road|r|
+除鹽設備路|Demineralisation Plant Road|r|
+陳東里|Chan Tong Lane|b|
+陳橋|Chan Bridge|p|
+陳瑞球林滿珍伉儷廣場|Chan Sui Kau and Chan Lam Moon Chun Square|e|
+陶域道|Tweed Road|g|
+陶樂路|To Lok Road|o|
+陸鄉里|Luk Heung Lane|n|
+隆安街|Lung On Street|b|3
+隔坑墩路|Kak Hang Tun Road|o|
+隔田村南軒路|Kak Tin Village Nam Hin Road|p|
+隔田村松林徑|Kak Tin Village Pine Path|p|
+隔田村正街|Kak Tin Village Main Street|p|
+隔田村第三街|Kak Tin Village 3rd Street|p|
+隔田村第二街|Kak Tin Village 2nd Street|p|
+隔田村第五街|Kak Tin Village 5th Street|p|
+隔田村第六街|Kak Tin Village 6th Street|p|
+隔田村第四街|Kak Tin Village 4th Street|p|
+隔田村高街|Kak Tin Village High Street|p|
+隔田街|Kak Tin Street|p|
+隱脊|Hidden Ridge|n|
+隱蔽路段||r|
+雀仔橋|Birds Bridge|a|3
+雀橋街|Tseuk Kiu Street|f|
+雁谷迷徑|Goose Valley Lost Trail|p|2
+雄牛飲水脊||l|
+雄獅拉矢脊||h|2
+雅息士道|Essex Crescent|g|18
+雅竹街|Nga Chuk Street|h|6
+雅翔道|Nga Cheung Road|e|37
+雅蘭里|Arran Lane|e|
+雅賓利道|Albany Road|a|9
+雅運路|Nga Wan Road|n|12
+雅麗道|Elegance Road|i|12
+集祥街|Tsap Tseung Street|b|
+集福路|Chap Fuk Road|o|2
+集輝街|Tsap Fai Street|f|
+雍坪徑|Yung Ping Path|p|3
+雍宜路|Yung Yi Road|n|
+雙三角石室徑||j|2
+雙喜街|Sheung Hei Street|h|
+雙潭石澗|Sheung Tam Stream|c|
+雙羊左脊||l|
+雙鳳街|Sheung Fung Street|h|22
+雙龍右脊||r|
+雞伯嶺路|Kai Pak Ling Road|l|5
+雞嶺迴旋處|Kai Leng Roundabout|m|12
+雞濾脊||l|
+雞牛脊||l|2
+雞胸山北脊||p|
+雞胸山南脊||p|2
+雞頸排||l|
+雪廠街|Ice House Street|a|19
+雲南里|Yunnan Lane|e|
+雲咸街|Wyndham Street|a|17
+雲地利道|Ventris Road|b|4
+雲天徑|Wan Tin Path|c|3
+雲景道|Cloud View Road|c|4
+雲漢街|Wan Hon Street|i|6
+雲漢里|Wan Hon Lane|i|
+雲英古道||m|
+雲華街|Wan Wah Street|h|11
+雷丹彌徑|Lloyd Path|a|2
+雷暴脊||j|
+雷鳴路|Lui Ming Road|m|11
+電廠大道|Main Road|r|
+電廠街|Tin Chong Street|c|2
+電氣街|Electric Street|b|
+電氣道|Electric Road|b|18
+電照街|Tin Chiu Street|c|13
+電路里|Din Lo Lane|i|
+震寰路|Tsun Wen Road|k|44
+霎東街|Sharp Street East|b|5
+霎西街|Sharp Street West|b|7
+露坪街|Lo Peng Street|r|
+露天劇場|Amphitheatre|l|
+露屏路|Lo Ping Road|n|4
+露明道|Lomond Road|g|8
+露輝路|Lo Fai Road|n|10
+靈實路|Haven of Hope Road|o|2
+靈山路|Ling Shan Road|m|2
+靈康路|Ling Hong Road|o|13
+靈虛谷底||l|
+靈象脊||n|
+青亦路|Tsing Yick Road|k|
+青匯街|Tsing Wui Street|k|3
+青南街|Tsing Nam Street|q|
+青善街|Tsing Sin Street|k|2
+青尚路|Tsing Sheung Road|q|11
+青尚里|Tsing Sheung Lane|q|
+青山公路|Castle Peak Road|f|
+青山公路－元朗段|Castle Peak Road – Yuen Long|l|99
+青山公路－古洞段|Castle Peak Road – Kwu Tung|m|14
+青山公路－大欖段|Castle Peak Road – Tai Lam|k|85
+青山公路－屏山段|Castle Peak Road – Ping Shan|l|99
+青山公路－嶺南段|Castle Peak Road – Lingnan|k|20
+青山公路－掃管笏段|Castle Peak Road – So Kwun Wat|k|18
+青山公路－新墟段|Castle Peak Road – San Hui|k|28
+青山公路－新大欖段|Castle Peak Road – New Tai Lam|k|10
+青山公路－新汀九段|Castle Peak Road – New Ting Kau|j|37
+青山公路－新田段|Castle Peak Road – San Tin|l|4
+青山公路－汀九段|Castle Peak Road – Ting Kau|j|99
+青山公路－洪水橋段|Castle Peak Road – Hung Shui Kiu|l|78
+青山公路－洲頭段|Castle Peak Road – Chau Tau|l|38
+青山公路－深井段|Castle Peak Road – Sham Tseng|j|61
+青山公路－潭尾段|Castle Peak Road – Tam Mi|l|43
+青山公路－米埔段|Castle Peak Road – Mai Po|l|2
+青山公路－荃灣段|Castle Peak Road – Tsuen Wan|j|99
+青山公路－葵涌段|Castle Peak Road – Kwai Chung|q|99
+青山公路－藍地段|Castle Peak Road – Lam Tei|k|56
+青山公路－青山灣段|Castle Peak Road – Castle Peak Bay|k|82
+青山公路－青龍頭段|Castle Peak Road – Tsing Lung Tau|j|44
+青山南脊||k|
+青山坊|Tsing Shan Square|k|
+青山寺徑|Tsing Shan Monastery Path|k|
+青山灣海濱長廊|Castle Peak Bay Waterfront Promenade|k|
+青山軍路|Castle Peak Range Road|k|10
+青山道|Castle Peak Road|f|36
+青嶼幹線|Lantau Link|j|37
+青嶼幹線|Lantau Link|q|15
+青州街|Tsing Chau Street|g|2
+青康路|Ching Hong Road|q|36
+青強街|Tsing Keung Street|q|
+青敬路|Tsing King Road|q|99
+青新徑|Tsing San Path|k|
+青朗公路|Tsing Long Highway|l|90
+青朗公路|Tsing Long Highway|k|3
+青朗公路|Tsing Long Highway|j|27
+青杏徑|Tsing Hang Path|k|2
+青松徑|Tsing Chung Path|k|
+青松觀路|Tsing Chung Koon Road|k|10
+青柏徑|Tsing Pak Path|k|
+青桃徑|Tsing To Path|k|
+青棉徑|Tsing Min Path|k|2
+青楊街|Tsing Yeung Circuit|k|4
+青楊路|Ching Yeung Avenue|h|
+青榕徑|Banyan Path|l|
+青榕街|Tsing Yung Street|k|
+青欖路|Tsing Lam Road|k|4
+青沙公路|Tsing Sha Highway|p|99
+青沙公路|Tsing Sha Highway|f|25
+青沙公路|Tsing Sha Highway|q|67
+青河坊|Tsing Ho Square|k|
+青泰路|Tsing Tai Road|k|
+青海圍|Tsing Hoi Circuit|k|3
+青湖坊|Tsing Wu Square|k|
+青田橋|Tsing Tin Bridge|k|9
+青田路|Tsing Tin Road|k|25
+青發街|Tsing Fat Street|k|6
+青發里|Tsing Fat Street|k|2
+青盈路|Tsing Ying Road|k|13
+青瞰徑|Ching Hom Path|q|9
+青碧街|Tsing Bik Street|k|
+青磚圍路|Tsing Chuen Wai Road|k|4
+青福里|Tsing Fuk Lane|k|2
+青綠街|Tsing Luk Street|q|11
+青翠徑|Tsing Chui Path|k|
+青芊街|Tsing Chin Street|q|4
+青茵街|Tsing Yan Street|k|
+青荃路|Tsing Tsuen Road|q|38
+青草徑|Grassland Path|l|
+青菱徑|Tsing Ling Path|k|
+青葉街|Tsing Yip Street|q|4
+青葵公路|Tsing Kwai Highway|q|40
+青葵徑|Tsing Kwai Path|k|
+青蓮臺|Ching Lin Terrace|a|
+青蛙路|Frog Road|o|
+青蝶石河棧道||k|
+青衣交匯處|Tsing Yi Interchange|q|13
+青衣北岸公路|Tsing Yi North Coastal Road|q|16
+青衣回歸徑|Tsing Yi Reunification Trail|q|2
+青衣海濱長廊|Tsing Yi Promenade|q|8
+青衣細山徑|Sai Shan Country Trail|q|17
+青衣航運路|Tsing Yi Hong Wan Road|q|13
+青衣西北交匯處|North West Tsing Yi Interchange|q|42
+青衣西路|Tsing Yi Road West|q|43
+青衣路|Tsing Yi Road|q|81
+青衣鄉事會路|Tsing Yi Heung Sze Wui Road|q|28
+青賢街|Tsing Yin Street|k|2
+青雲徑|Ching Wan Path|q|
+青雲路|Tsing Wun Road|k|8
+青霞里|Tsing Ha Lane|k|3
+青馬大橋|Tsing Ma Bridge|q|8
+青高路|Tsing Ko Road|q|
+青鴻路|Tsing Hung Road|q|7
+青麟路|Tsing Lun Road|k|16
+青龍脊||r|
+青龍路|Tsing Lung Road|k|6
+靖山街|Ching Shan Street|e|2
+靖遠街|Tsing Yuen Street|n|3
+靜修園|Garden of Prayer|r|
+靜修里|Ching Sau Lane|d|2
+靜安街|Tsing On Street|h|
+靠背壟道|Kau Pui Lung Road|g|3
+鞍山里|On Shan Lane|p|5
+鞍源街|On Yuen Street|p|
+鞍祿街|On Luk Street|p|38
+鞍誠街|On Shing Street|p|8
+鞍超街|On Chiu Street|p|6
+鞍駿街|On Chun Street|p|22
+響石脊|Heung Shek Path|j|2
+響鐘脊||r|
+響鐘路|Heung Chung Road|o|
+順利邨道|Shun Lee Tsuen Road|i|39
+順匯路|Shun Wui Road|r|10
+順安道|Shun On Road|i|28
+順富街|Shun Fu Street|c|
+順寧道|Shun Ning Road|f|7
+順岸路|Shun Ngon Road|r|6
+順平街|Shun Ping Street|m|
+順捷路|Shun Chit Road|r|5
+順旅路|Shun Lui Road|r|12
+順昌街|Shun Cheong Street|m|
+順明路|Shun Ming Road|r|10
+順景街|Shun King Street|i|3
+順暉路|Shun Fai Road|r|24
+順朗路|Shun Long Road|r|9
+順東路|Shun Tung Road|r|22
+順業街|Shun Yip Street|i|5
+順泰道|Shun Tai Road|c|6
+順清街|Shun Ching Street|i|4
+順環路|Shun Wan Road|r|18
+順緻街|Shun Chi Street|i|3
+順興街|Shun Hing Street|m|2
+順行路|Shun Hang Road|r|16
+順連路|Shun Lin Road|r|10
+順達街|Shun Tat Street|k|11
+順隆街|Shun Lung Street|m|3
+順風街|Shun Fung Street|g|
+頌雅路|Chung Nga Road|n|31
+頭排徑||l|
+顯和里|Hin Wo Lane|p|3
+顯康街|Hin Hong Street|p|3
+顯徑街|Hin Keng Street|p|9
+顯泰街|Hin Tai Street|p|5
+顯田街|Hin Tin Street|p|2
+顯發里|Hin Fat Lane|k|3
+顯貴里|Hin Kwai Lane|p|
+顯達路|Hilltop Road|j|2
+飛猿崖|Flying Ape Cliff|j|
+飛雲徑||o|3
+飛雲路|Fei Wan Road|o|
+飛霞路|Fei Ha Road|o|
+飛鳳街|Fei Fung Street|h|7
+飛鵝南脊||o|2
+飛鵝山南脊||h|
+飛鵝山道|Fei Ngo Shan Road|o|5
+飛鵝搶斗脊||l|
+食藝坊|Food Bouelevard|g|
+餘慶里|Yu Hing Lane|a|2
+餘樂里|Yu Lok Lane|a|
+首都徑|Capitol Path|o|
+香園圍公路|Heung Yuen Wai Highway|m|48
+香園圍公路|Heung Yuen Wai Highway|n|6
+香島道|Island Road|d|12
+香港仔健身徑|Aberdeen Fitness Trail|d|4
+香港仔大道|Aberdeen Main Road|d|36
+香港仔水塘道|Aberdeen Reservoir Road|d|15
+香港仔海傍道|Aberdeen Praya Road|d|88
+香港仔自然教育徑|Aberdeen Nature Trail|d|4
+香港仔舊大街|Old Main Street Aberdeen|d|3
+香港仔西引水道|Aberdeen West Catchwater|d|7
+香港仔隧道|Aberdeen Tunnel|d|40
+香港仔隧道|Aberdeen Tunnel|b|12
+香港奧運徑|Hong Kong Olympic Trail|r|13
+香港潮州商會薈萃廊|Hong Kong Chiu Chow Chamber of Commerce Scholar Nexus|o|
+香粉寮右脊||p|2
+香粉寮左脊||p|
+香粉寮街|Heung Fan Liu Street|p|16
+香花徑|Aroma Walk|c|2
+香葉徑|Heung Yip Path|d|4
+香葉道|Heung Yip Road|d|52
+香蓮路|Heung Lin Road|m|7
+香車街|Heung Che Street|j|3
+香雪道|Hornsey Road|a|3
+香馨里|Heung Hing Lane|a|
+馬仔坑道|Ma Chai Hang Road|h|24
+馬來街|Malacca Street|g|
+馬可尼道|Marconi Road|g|
+馬坑涌道|Ma Hang Chung Road|g|7
+馬寶道|Marble Road|c|3
+馬尾脊||n|
+馬屎洲自然教育徑|Ma Shi Chau Nature Trail|n|
+馬己仙峽道|Magazine Gap Road|a|18
+馬師道|Marsh Road|b|34
+馬影徑|Ma Ying Path|p|3
+馬得路|Ma Tak Road|m|4
+馬成徑|Ma Shing Path|n|
+馬會道|Jockey Club Road|m|59
+馬棠路|Ma Tong Road|l|25
+馬樂徑|Ma Lok Path|p|3
+馬游塘路|Ma Yau Tong Road|o|
+馬灣公眾碼頭|Ma Wan public pier|j|
+馬灣大街|Ma Wan Main Street|j|2
+馬灣後街|Ma Wan Back Street|j|
+馬灣路|Ma Wan Road|j|5
+馬灣鄉事會路|Ma Wan Rural Committee Road|j|3
+馬田宿舍路|Martin House Walk|d|
+馬田路|Ma Tin Road|l|33
+馬福路|Ma Fuk Road|m|2
+馬窩路|Ma Wo Road|n|6
+馬聰路|Ma Chung Road|n|
+馬草壟路|Ma Tso Lung Road|m|8
+馬角街|Ma Kok Street|j|
+馬角里|Ma Kok Lane|j|
+馬賽徑|Rue de Marseille|l|
+馬蹄徑|Horse Shoe Lane|i|4
+馬適路|Ma Sik Road|m|19
+馬鈴徑|Ma Ling Path|p|4
+馬錦街|Ma Kam Street|p|4
+馬閃排路|Ma Sim Pai Road|j|
+馬鞅徑|Ma Yeung Path|p|2
+馬鞍山家樂徑|Ma On Shan Family Walk|p|5
+馬鞍山村路|Ma On Shan Tsuen Road|p|13
+馬鞍山繞道|Ma On Shan Bypass|p|44
+馬鞍山路|Ma On Shan Road|p|99
+馬鞍山郊遊徑|Ma On Shan Country Trail|p|7
+馬鞍徑|Ma On Path|p|2
+馬頭圍道|Ma Tau Wai Road|g|52
+馬頭壩道|Ma Tau Pa Road|j|21
+馬頭涌道|Ma Tau Chung Road|g|24
+馬頭角道|Ma Tau Kok Road|g|22
+馬騮頭脊||n|
+駱克道|Lockhart Road|b|63
+駿光街|Chun Kwong Street|o|4
+駿坪路|Chun Ping Road|r|7
+駿宏街|Chun Wang Street|o|9
+駿才街|Chun Choi Street|o|3
+駿日街|Chun Yat Street|o|24
+駿昇街|Chun Sing Street|o|4
+駿昌街|Chun Cheong Street|o|4
+駿明路|Chun Ming Road|r|6
+駿景路|Tsun King Road|p|13
+駿業街|Tsun Yip Street|i|10
+駿業里|Tsun Yip Lane|i|5
+駿發街|Tsun Fat Street|g|
+駿盈街|Chun Ying Street|o|3
+駿群路|Chun Kwan Road|r|2
+駿裕路|Chun Yue Road|r|17
+駿運北路|Chun Wan Road North|r|2
+駿運南路|Chun Wan Road South|r|4
+駿運路|Chun Wan Road|r|12
+駿運路交匯處|Chun Wan Road Interchange|r|11
+體育徑|Sports Path|d|
+體育道||g|3
+體育道|Sports Road|b|7
+高上路|Ko Sheung Road|l|5
+高化利徑|Clovelly Path|a|
+高埔徑|Ko Po Path|l|5
+高埔路|Ko Po Road|l|3
+高塘古道||n|
+高士威道|Causeway Road|b|17
+高士美道|Goldsmith Road|b|2
+高安里|Ko On Lane|i|
+高山村徑|Ko Shan Tsuen Path|r|
+高山道|Ko Shan Road|g|2
+高峰廣場|Summit Plaza|d|
+高嶺道|Ko Ling Road|i|8
+高槐路|Cassia Road|f|2
+高芳街|Ko Fong Street|q|6
+高行路|Ko Hang Road|l|
+高街|High Street|a|22
+高超徑|Ko Chiu Path|i|
+高超道|Ko Chiu Road|i|34
+高輝道|Ko Fai Road|i|8
+高迷隱蔽路徑||r|
+高陞街|Ko Shing Street|a|4
+高雅里|Ko Nga Lane|i|
+高飛里北|Ko Fei Lane North|g|
+高飛里南|Ko Fei Lane South|g|
+鬼怒坑反彈||j|
+魚市場道|Yue Shi Cheung Road|d|7
+魷魚灣村道|Yau Yue Wan Village Road|o|5
+鯉景道|Lei King Road|c|8
+鯉魚門徑|Lei Yue Mun Path|i|6
+鯉魚門海傍道|Lei Yue Mun Praya Road|i|4
+鯉魚門海傍道中||i|
+鯉魚門道|Lei Yue Mun Road|i|99
+鰂魚涌樹木研習徑|Quarry Bay Tree Walk|c|7
+鰂魚涌街|Quarry Bay Street|c|3
+鱟地坊|Hau Tei Square|j|4
+鳳儀街|Fung Yi Street|g|
+鳳凰徑|Lantau Trail Section 12|r|2
+鳳凰徑|Phonenix Path|l|
+鳳凰徑第11段|Lantau Trail Section 11|r|5
+鳳凰徑第12段|Lantau Trail Section 12|r|4
+鳳凰徑第2段|Lantau Trail Section 2|r|3
+鳳凰徑第3段|Lantau Trail Section 3|r|7
+鳳凰徑第4段|Lantau Trail Section 4|r|3
+鳳凰徑第5段|Lantau Trail Section 5|r|7
+鳳凰徑第6段|Lantau Trail Section 6|r|2
+鳳凰徑第7段|Lantau Trail Section 7|r|24
+鳳凰徑第8段|Lantau Trail Section 8|r|9
+鳳凰徑第9段|Lantau Trail Section 9|r|5
+鳳凰徑第十段|Lantau Trail Section 10|r|5
+鳳凰臺|Fung Wong Terrace|b|4
+鳳南路|Fung Nam Road|m|3
+鳳南里|Fung Nam Lane|m|
+鳳園北脊||n|
+鳳園路|Fung Yuen Road|n|3
+鳳地橋|Fung Tei Bridge|k|
+鳳坑家樂徑|Fung Hang Family Walk|m|5
+鳳坪里|Fung Ping Lane|f|
+鳳尾脊|Fung Mei Ridge|r|
+鳳嶺路|Fung Ling Road|m|8
+鳳德道|Fung Tak Road|h|41
+鳳攸北街|Fung Yau Street North|l|
+鳳攸南街|Fung Yau Street South|l|
+鳳攸徑|Fung Yau Path|l|
+鳳攸東街|Fung Yau Street East|l|3
+鳳林路|Fung Lam Road|m|7
+鳳池路|Fung Chi Road|l|17
+鳳琴街|Fung Kam Street|l|
+鳳禮道|Fung Lai Road|h|2
+鳳秀路|Fung Sau Road|o|
+鳳美徑|Fung Mei Path|h|
+鳳群徑|Fung Kwan Path|l|
+鳳群街|Fung Kwan Street|l|
+鳳翔徑|Fung Cheung Path|l|
+鳳翔路|Fung Cheung Road|l|19
+鳳舞街|Fung Mo Street|h|21
+鳳輝臺|Fung Fai Terrace|b|2
+鳳降村路|Fung Kong Tsuen Road|l|
+鳳香街|Fung Heung Street|l|
+鳳麒路|Fung Ki Road|l|5
+鳴琴路|Ming Kum Road|k|28
+鳴鳳街|Ming Fung Street|h|7
+鴉山古道||n|
+鴉打街|Arthur Street|e|3
+鴉蘭街|Arran Street|e|5
+鴨寮街|Apliu Street|f|8
+鴨巴甸街|Aberdeen Street|a|24
+鴨洲地質步道|Ap Chau Geo Route|m|3
+鴨脷洲大橋|Ap Lei Chau Bridge|d|8
+鴨脷洲大街|Main Street, Ap Lei Chau|d|4
+鴨脷洲徑|Ap Lei Chau Drive|d|15
+鴨脷洲橋道|Ap Lei Chau Bridge Road|d|40
+鴨脷洲海旁道|Ap Lei Chau Praya Road|d|9
+鴻光街|Hung Kwong Street|g|
+鴻圖道|Hung To Road|i|14
+鴻業街|Hung Yip Street|i|
+鴻福街|Hung Fook Street|g|2
+鴻興道|Hung Hing Road|b|44
+鴻運街|Hung Wan Street|g|
+鵝肚坑脊 佇人右脊||h|2
+鵝肚棧道||h|2
+鵬程街|Pang Ching Street|g|
+鶴咀道|Cape D'Aguilar Road|d|8
+鶴園東街|Hok Yuen Street East|g|3
+鶴園街|Hok Yuen Street|g|5
+鶴園里|Hok Yuen Lane|g|2
+鶴翔街|Hok Cheung Street|g|
+鶴藪水塘家樂徑|Hok Tau Reservoir Family Walk|n|3
+鶴藪道|Hok Tau Road|n|7
+鶴藪道/鶴藪郊遊徑|Hok Tau Road / Hok Tau Country Trail|m|
+鶴藪郊遊徑|Hok Tau Country Trail|m|6
+鶴齡街|Hok Ling Street|g|
+鷹巢山自然教育徑|Eagle's Nest Nature Trail|p|5
+鷹揚街|Ying Yeung Street|g|
+鹹田街|Ham Tin Street|j|6
+鹹魚街|Ham Yu Street|a|
+鹽田梓至滘西洲碼頭正式山徑|Yim Tin Tsai to Kau Sai Chau Pier formal trail|o|7
+鹽田橋|Yim Tin Bridge|r|2
+鹿尾村路|Luk Mei Tsuen Road|o|4
+鹿尾里|Luk Mei Lane|o|
+鹿山北脊||n|
+鹿湖古道|Luk Wu Ancient Trail|r|3
+鹿湖羗山步道|Luk Wu Keung Shan Trail|r|9
+鹿湖郊遊徑|Luk Wu Country Trail|o|4
+鹿湖郊遊徑 / 北潭郊遊徑|Luk Wu Country Trail / Pak Tam Country Trail|o|
+鹿祥路|Luk Cheung Road|o|
+鹿苑街|Luk Yuen Street|k|
+鹿茵徑|Deerhill Avenue|n|4
+鹿赤走廊||n|3
+鹿頸路|Luk Keng Road|m|4
+鹿鳴街|Luk Ming Street|g|
+麒青街|Kei Tsing Street|k|
+麒麟圍一巷|First Lane Kei Lun Wai|k|2
+麒麟圍三巷|Third Lane Kei Lun Wai|k|
+麒麟圍二巷|Second Lane Kei Lun Wai|k|
+麒麟圍五巷|Fifth Lane Kei Lun Wai|k|
+麒麟圍四巷|Fourth Lane Kei Lun Wai|k|
+麒麟徑|Kei Lun Path|k|
+麒麟石脊||l|
+麗坪路|Lai Ping Road|p|17
+麗志路|Lai Chi Road|j|2
+麗景道|Belleview Drive|d|
+麗梨花街|Lai Lei Fa Street|q|
+麗海堤岸路|Seaview Promenade|d|6
+麗港南街|South Laguna Street|i|3
+麗港東街|East Laguna Street|i|
+麗港街|Laguna Street|i|11
+麗濱徑|Lai Pan Path|r|
+麗瑤街|Lai Yiu Street|q|3
+麗祖路|Lai Cho Road|q|19
+麗禾里|Lai Wo Lane|p|2
+麗翔道|Lai Cheung Road|e|21
+麗翠徑|Lai Chui Path|i|
+麗順路|Lai Shun Road|j|5
+麟祥街|Lun Cheung Street|g|
+麥加力歌街|McGregor Street|b|4
+麥園圍路|Mak Yuen Wai Road|k|5
+麥理浩徑第10段|MacLehose Trail Section 10|k|10
+麥理浩徑第1段|MacLehose Trail Section 1|o|
+麥理浩徑第2段|MacLehose Trail Section 2|n|13
+麥理浩徑第2段|MacLehose Trail Section 2|o|13
+麥理浩徑第3段|MacLehose Trail Section 3|n|7
+麥理浩徑第4段|MacLehose Trail Section 4|n|8
+麥理浩徑第4段|MacLehose Trail Section 4|p|6
+麥理浩徑第5段|MacLehose Trail Section 5|p|11
+麥理浩徑第5段|MacLehose Trail Section 5|h|
+麥理浩徑第6段|MacLehose Trail Section 6|q|4
+麥理浩徑第7段|MacLehose Trail Section 7|j|2
+麥理浩徑第8段|MacLehose Trail Section 8|l|6
+麥理浩徑第8段|MacLehose Trail Section 8|j|3
+麥當勞道|Macdonnell Road|a|17
+麥蘭徑|Marin Avenue|l|
+麥連街|Merlin Street|c|
+麵房街|Min Fong Street|p|5
+麵房里|Min Fong Lane|p|
+麼地廣場|Mody Square|e|9
+麼地道|Mody Road|e|19
+麼地里|Mody Lane|e|3
+黃克競平臺|Haking Wong Podium|a|
+黃埔街|Whampoa Street|g|2
+黃大仙道|Wong Tai Sin Road|h|9
+黃宜坳路|Wong Yi Au Road|n|
+黃崗圍路|Wong Kong Wai Road|k|
+黃毛應古道||o|2
+黃泥墩村路|Wong Nai Tun Tsuen Road|l|3
+黃泥涌峽天橋|Wong Nai Chung Gap Flyover|b|13
+黃泥涌峽徑|Wong Nai Chung Gap Trail|b|6
+黃泥涌峽道|Wong Nai Chung Gap Road|b|74
+黃泥涌道|Wong Nai Chung Road|b|51
+黃石家樂徑|Wong Shek Family Walk|n|2
+黃石樹木研習徑|Wong Shek Tree Walk|n|
+黃竹坑徑|Wong Chuk Hang Path|d|4
+黃竹坑石澗徑||d|
+黃竹坑道|Wong Chuk Hang Road|d|99
+黃竹坑道天橋|Wong Chuk Hang Road flyover|d|15
+黃竹洋村徑|Wong Chuk Yeung Tsuen Path|p|
+黃竹洋第一巷|Wong Chuk Yeung 1st Lane|n|
+黃竹洋第三巷|Wong Chuk Yeung 3rd Lane|n|
+黃竹洋第二巷|Wong Chuk Yeung 2nd Lane|n|
+黃竹洋第四巷|Wong Chuk Yeung 4th Lane|n|
+黃竹洋街|Wong Chuk Yeung Street|p|2
+黃竹街|Wong Chuk Street|f|14
+黃菊路|Wong Kuk Avenue|h|4
+黃金泳灘徑|Golden Beach Path|k|3
+黃金海岸百葉徑||k|
+黃麻角徑|Wong Ma Kok Lane|d|
+黃麻角道|Wong Ma Kok Road|d|5
+黃龍坑道|Wong Lung Hang Road|r|4
+黃龍坑郊遊徑|Wong Lung Hang Country Trail|r|
+黄竹涌路||m|4
+黎淑英紀念廣場|Lai Shuk Ying Memorial Square|r|
+黑人秘道||r|
+黑布街|Hak Po Street|e|5
+黑排路|Hak Pai Road|r|
+黑角徑|Cape Collinson Path|c|
+龍丫排古道||n|2
+龍仔村路|Lung Tsai Tsuen Road|r|
+龍匯道|Lung Wui Road|b|14
+龍合街|Lung Hop Street|b|16
+龍和道|Lung Wo Road|a|62
+龍圖街|Lung To Street|g|
+龍坪道|Lung Ping Road|f|9
+龍城路|Lung Shing Road|g|3
+龍如路|Lung Yue Road|j|
+龍富路|Lung Fu Road|k|51
+龍尾村路|Lung Mei Tsuen Road|o|5
+龍尾脊||r|
+龍山橋|Lung Shan Bridge|m|
+龍山隧道|Lung Shan Tunnel|m|2
+龍峻路|Lung Chun Road|m|4
+龍崗道|Lung Kong Road|g|
+龍庭里|Lung Ting Lane|g|4
+龍康街|Lung Hong Street|k|3
+龍德街|Lung Tak Street|g|
+龍德街|Lung Tak Street|j|2
+龍悅道|Lung Yuet Road|f|40
+龍景街|Lung King Street|b|6
+龍柏徑|Cypress Drive|m|
+龍柏街|Lung Pak Street|p|2
+龍欣道|Lung Yan Road|f|9
+龍池徑|Lung Chi Path|h|4
+龍泉谷古道||j|
+龍津一巷|Lung Tsun Lane 1|g|
+龍津二巷|Lung Tsun Lane 2|g|2
+龍津後街|Lung Tsun Back Street|g|3
+龍津橋|Lung Tsun Bridge|g|
+龍津路|Lung Tsun Road|g|2
+龍津道|Lung Tsun Road|g|
+龍澤路|Lung Chak Road|k|
+龍珠街|Lung Chu Street|f|3
+龍琛路|Lung Sum Avenue|m|18
+龍琛里|Lung Sum Lane|m|2
+龍田街|Lung Tin Street|r|
+龍盛街|Lung Shing Street|r|4
+龍翔道|Lung Cheung Road|f|76
+龍翔道|Lung Cheung Road|h|99
+龍翔道天橋|Lung Cheung Road flyover|h|2
+龍耀街|Lung Yiu Street|k|2
+龍脊|Dragon's Back|d|3
+龍脊越野單車徑 (藍色級)|Dragon's Back Mountain Bike Trail|d|
+龍華街|Lung Wah Street|a|2
+龍虎山健身徑|Lung Fu Shan Fitness Trail|a|2
+龍蝦灣路|Lung Ha Wan Road|o|
+龍蝦灣郊遊徑|Lung Ha Wan Country Trail|o|
+龍蟠街|Lung Poon Street|h|9
+龍躍徑|Leaping Dragon Walk|c|3
+龍躍頭交匯處|Lung Yeuk Tau Interchange|m|6
+龍輝街|Lung Fai Street|k|3
+龍運街|Lung Wan Street|m|4
+龍達徑|Lung Tat Path|b|
+龍門徑|Lung Mun Trail|k|
+龍門林徑||j|2
+龍門路|Lung Mun Road|k|99
+龍門郊遊徑|Lung Mun Country Trail|j|12
+龍馬路|Lung Ma Road|m|28
+龍駒道|Lung Kui Road|f|22
+龍騰路|Lung Tang Road|j|
+龍鳳脊||n|
+龍鳳街|Lung Fung Street|h|3
+龍鼓灘路|Lung Kwu Tan Road|k|15`;
+let STREETS=STREET_INDEX.split('\n').map(line=>{
+ const p=line.split('|'),zh=p[0],en=p[1];
+ return{value:zh||en,zhName:zh,enName:en,label:zh&&en?zh+' '+en:(zh||en),sub:DISTRICTS[p[2].charCodeAt(0)-97],
+  w:+p[3]||1,zh:zh.toLowerCase(),en:en.toLowerCase()};
+});
+/* Dedupe OSM tagging variants so a street never shows twice in one district:
+   English-only rows merge into the Chinese-named row with the same English
+   name, and rows differing only in spacing / dash style / a Simplified
+   character （大埔公路 - 大圍段 vs 大埔公路－大圍段， 兆禧桥 vs 兆禧橋） keep
+   the heavier row. Same-name streets in different districts stay separate. */
+{
+ const zhEn=new Set(STREETS.filter(x=>x.zhName&&x.enName).map(x=>x.en+'|'+x.sub));
+ STREETS=STREETS.filter(x=>x.zhName||!x.enName||!zhEn.has(x.en+'|'+x.sub));
+ const norm=x=>x.label.toLowerCase().replace(/[\s\-－–—]/g,'')
+  .replace(/[凤径励边区桥]/g,c=>({'凤':'鳳','径':'徑','励':'勵','边':'邊','区':'區','桥':'橋'})[c])+'|'+x.sub;
+ const best=new Map();
+ for(const x of STREETS){const k=norm(x),old=best.get(k);if(!old||x.w>old.w)best.set(k,x);}
+ const keep=new Set(best.values());
+ STREETS=STREETS.filter(x=>keep.has(x));
+}
+/* Common names OSM tags under a different street name */
+for(const [zh,en,sub] of [['元朗大馬路','Yuen Long Main Road','元朗區'],
+ ['沙田中心街','Sha Tin Centre Street','沙田區'],
+ ['將軍澳隧道道','Tseung Kwan O Tunnel Road','西貢區']])
+ STREETS.push({value:zh,zhName:zh,enName:en,label:zh+' '+en,sub,w:50,zh:zh.toLowerCase(),en:en.toLowerCase()});
+function suggest(q){
+ const v=q.trim().toLowerCase().replace(/pinapple/g,'pineapple')
+  .replace(/[凤径励边区桥]/g,c=>({'凤':'鳳','径':'徑','励':'勵','边':'邊','区':'區','桥':'橋'})[c]);
+ if(!v)return[];
+ let list=STREETS.filter(s=>s.zh.includes(v)||s.en.includes(v));
+ /* when segment entries are listed, drop the plain parent road
+    （青山公路） so the user picks a segment and its district */
+ const parents=new Set(list.filter(s=>/－.+段$/.test(s.value))
+  .map(s=>s.value.slice(0,s.value.indexOf('－'))));
+ if(parents.size)list=list.filter(s=>!parents.has(s.value));
+ /* rank: exact name, then name-prefix （教育路 for 教育）, then an English
+    word-prefix (Peak for "peak"), then mere contains （自然教育徑） — a
+    prefix road always sits above a contains match, whatever the weight */
+ const wordPrefix=s=>s.en.split(/[\s-]+/).some(w=>w.startsWith(v));
+ const score=s=>(s.zh===v||s.en===v)?0:(s.zh.startsWith(v)||s.en.startsWith(v))?1:wordPrefix(s)?2:3;
+ return list.sort((a,b)=>score(a)-score(b)||b.w-a.w||a.value.length-b.value.length).slice(0,30);
+}
+/* autocomplete-logic:end */
+function attachAutocomplete(input,sugg,onPick){
+ const field=input.closest('.field')||input.parentElement;
+ const close=()=>{sugg.hidden=true;input.setAttribute('aria-expanded','false');};
+ const update=()=>{
+  const raw=input.value.trim();
+  if(!raw){close();return;}
+  const items=suggest(raw);
+  sugg.replaceChildren();sugg.scrollTop=0;
+  for(const it of items){
+   const b=el('button');b.type='button';b.setAttribute('role','option');
+   b.append(document.createTextNode(it.label+' '));
+   if(it.sub)b.append(el('small',lang==='en'?' ('+districtName(it.sub)+')':'（'+it.sub+'）'));
+   /* Pick on a tap, not on touch-down: a finger that moves is scrolling
+      the list, so it must neither pick nor close. No refocus after picking
+      either — that would pop the keyboard back up over the next field. */
+   let downAt=null,picked=false,suppressClickUntil=0;
+   const pick=()=>{if(picked)return;picked=true;const value=(lang==='en'&&it.enName)?it.enName:it.value;input.value=value;close();if(onPick)onPick(it,value);};
+   b.addEventListener('pointerdown',e=>{downAt={x:e.clientX,y:e.clientY};});
+   b.addEventListener('pointerup',e=>{
+    if(!downAt)return;
+    const moved=Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y);
+    downAt=null;
+    if(moved<12){e.preventDefault();pick();}
+    else suppressClickUntil=Date.now()+600;
+   });
+   b.addEventListener('pointercancel',()=>{downAt=null;suppressClickUntil=Date.now()+600;});
+   /* mouse / keyboard activation; the picked guard absorbs the click that
+      follows a pointerup pick, and a scroll gesture suppresses its click */
+   b.addEventListener('click',()=>{if(Date.now()>=suppressClickUntil)pick();});
+   sugg.append(b);
+  }
+  if(!items.length)sugg.append(el('div',t('suggNone',raw),'note'));
+  sugg.hidden=false;input.setAttribute('aria-expanded','true');
+ };
+ input.addEventListener('input',update);
+ input.addEventListener('focus',()=>{
+  if(input.value.trim())update();
+  /* bring the field (and the list under it) above the keyboard once it has
+     finished sliding up, but only if the keyboard would cover the list */
+  setTimeout(()=>{
+   if(document.activeElement!==input)return;
+   const visible=(window.visualViewport?window.visualViewport.height:window.innerHeight);
+   const rect=input.getBoundingClientRect();
+   if(rect.bottom+180>visible)window.scrollBy({top:rect.top-12,behavior:'smooth'});
+  },350);
+ });
+ /* Deliberately no blur handler: dismissing the keyboard (the ✓ tick) blurs
+    the input, and the list must stay open so the user can scroll and pick.
+    It closes only on selection, on clearing the text, on Escape, or on a
+    tap outside the field + list (a swipe that scrolls the page is not a
+    tap, so that does not close it either). */
+ let outsideAt=null;
+ document.addEventListener('pointerdown',e=>{
+  const inLang=e.target.closest&&e.target.closest('.langRow');
+  outsideAt=(!sugg.hidden&&field&&!field.contains(e.target)&&!inLang)?{x:e.clientX,y:e.clientY}:null;
+ });
+ document.addEventListener('pointerup',e=>{
+  if(!outsideAt||sugg.hidden)return;
+  const moved=Math.hypot(e.clientX-outsideAt.x,e.clientY-outsideAt.y);
+  outsideAt=null;
+  if(moved<12&&field&&!field.contains(e.target))close();
+ });
+ document.addEventListener('pointercancel',()=>{outsideAt=null;});
+ input.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
+ suggRefreshers.push({input,sugg,update});
+}
+attachAutocomplete($('roadA'),$('suggA'),(it,value)=>setCurrentStreet(value,it.sub));
+attachAutocomplete($('roadB'),$('suggB'));
+$('engExample').onclick=()=>{const a=lang==='en'?'Nathan Road':'彌敦道';$('roadA').value=a;$('roadB').value=lang==='en'?'Argyle Street':'亞皆老街';setCurrentStreet(a,'油尖旺區');};
+
+const keys=['name','name:en','name:zh','name:zh-Hant','alt_name','official_name'];
+const tidy=s=>s.normalize('NFKC').trim().replace(/\s+/g,' ');
+const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+/* canonical Traditional/Pineapple spelling must match OSM rows still tagged
+   Simplified or "Pinapple": regex character classes for the query, and
+   canonName() on both sides when filtering the returned ways */
+const re=s=>esc(s).replace(/ /g,'[[:space:]]+')
+ .replace(/pineapple/gi,'pin(e)?apple')
+ .replace(/鳳/g,'[鳳凤]').replace(/徑/g,'[徑径]').replace(/勵/g,'[勵励]')
+ .replace(/邊/g,'[邊边]').replace(/區/g,'[區区]').replace(/橋/g,'[橋桥]');
+function matches(w,s){const q=canonName(tidy(s)).toLowerCase();
+ return keys.some(k=>(w.tags[k]||'').split(';').some(v=>{const t=canonName(tidy(v)).toLowerCase();return t.length>0&&(t===q||t.includes(q)||q.includes(t));}));}
+
+/* Junction list for street one: once a street is picked (or typed in full),
+   every named street it crosses can be shown, with the count, so street two
+   can be picked instead of typed. Auto-display is OFF by default: tap
+   「顯示路口清單」 beside the 「自動顯示相關道路」 switch to pop the list
+   up, or turn the switch on to have it appear as soon as street one is set.
+   One Overpass query returns the street's ways plus every named way sharing
+   a node with them; cross streets are deduped and ordered along the road
+   (south→north or west→east by the road's dominant axis). Results are
+   cached per street + district; the district from the autocomplete pick
+   keeps same-name streets apart （教育路 元朗區 vs 離島區）. */
+let autoJunctions=false,manualJunctions=false,currentStreet=null,junctionSeq=0,selectedJunction=null,junctionPanelState=null;
+const junctionCache=new Map();
+function setCurrentStreet(name,district){
+ const n=tidy(name||'');
+ if(!n)currentStreet=null;
+ else if(!currentStreet||currentStreet.name!==n||currentStreet.district!==(district||null)){
+  currentStreet={name:n,district:district||null};manualJunctions=false;selectedJunction=null;junctionPanelState=null;
+ }
+ refreshJunctions();
+}
+function updateJunctionControls(){
+ const open=!!currentStreet&&(autoJunctions||manualJunctions);
+ $('junctionAuto').setAttribute('aria-checked',String(autoJunctions));
+ const show=$('junctionShow');
+ show.disabled=!currentStreet;
+ show.textContent=t(open?'junctionHide':'junctionShow');
+ show.setAttribute('aria-expanded',String(open));
+ return open;
+}
+function refreshJunctions(){
+ const open=updateJunctionControls();
+ if(open)loadJunctions();
+ else{junctionSeq++;$('junctionPanel').hidden=true;}
+}
+$('junctionAuto').onclick=()=>{
+ autoJunctions=!autoJunctions;
+ if(!autoJunctions)manualJunctions=false;
+ refreshJunctions();
+};
+$('junctionShow').onclick=()=>{
+ if(!currentStreet)return;
+ if(autoJunctions||manualJunctions){autoJunctions=false;manualJunctions=false;}
+ else manualJunctions=true;
+ refreshJunctions();
+};
+/* typing street one in full (no pick) also counts once it exactly matches a
+   known street; editing it away clears the list again */
+let roadATimer=null;
+$('roadA').addEventListener('input',()=>{
+ const v=tidy($('roadA').value);
+ if(currentStreet&&v!==currentStreet.name){currentStreet=null;manualJunctions=false;selectedJunction=null;junctionPanelState=null;refreshJunctions();}
+ clearTimeout(roadATimer);
+ if(!v||(currentStreet&&v===currentStreet.name))return;
+ roadATimer=setTimeout(()=>{
+  if(tidy($('roadA').value)!==v)return;
+  const rows=STREETS.filter(s=>s.value===v||s.en===v.toLowerCase());
+  /* same name in several districts （教育路 元朗/離島）: only a dropdown
+     pick carries the district — typing alone would merge both lists */
+  if(rows.length===1)setCurrentStreet(v,rows[0].sub);
+ },700);
+});
+async function fetchJunctions(street){
+ const run=async district=>{
+  const area=district
+   ?`rel["boundary"="administrative"]["admin_level"="6"]["name:zh"=${JSON.stringify(district)}];map_to_area->.hk;`
+   :'rel(913110);map_to_area->.hk;';
+  const main=keys.map(k=>`way(area.hk)["highway"~"${engClassRe}"]["${k}"~${JSON.stringify(re(street.name))},i];`).join('');
+  const q=`[out:json][timeout:25];${area}(${main})->.main;node(w.main)->.n;way(bn.n)["highway"~"${classRe}"]["name"]->.cross;(.main;);out body geom;(.cross;);out body;`;
+  const data=await overpass(q);
+  /* a way can appear in both sets; keep the copy with geometry */
+  const byId=new Map();
+  for(const w of data.elements){
+   if(w.type!=='way'||!w.tags||!w.nodes)continue;
+   const old=byId.get(w.id);
+   if(!old||(w.geometry&&!old.geometry))byId.set(w.id,w);
+  }
+  const ways=[...byId.values()];
+  return{ways,main:ways.filter(w=>w.geometry&&w.geometry.length===w.nodes.length&&matches(w,street.name))};
+ };
+ let{ways,main}=await run(street.district);
+ if(!main.length&&street.district)({ways,main}=await run(null));
+ if(!main.length)return{list:[],dir:''};
+ const nodePos=new Map();
+ for(const w of main)w.nodes.forEach((id,i)=>{const g=w.geometry[i];if(g&&!nodePos.has(id))nodePos.set(id,g);});
+ /* segmented roads: the next segment （青山公路－屏山段） is a continuation,
+    not a junction to pick */
+ const base=s=>tidy(s).split(/\s*[－–]\s*/)[0].toLowerCase(),mainBase=base(street.name);
+ const groups=new Map();
+ for(const w of ways){
+  if(matches(w,street.name))continue;
+  const nm=wayName(w);
+  if(!nm.display||base(nm.display)===mainBase||(nm.en&&base(nm.en)===mainBase))continue;
+  const shared=w.nodes.filter(id=>nodePos.has(id));
+  if(!shared.length)continue;
+  const key=nm.key||nm.display.toLowerCase();
+  let g=groups.get(key);
+  if(!g){g={name:nm.display,en:nm.en||'',pts:[]};groups.set(key,g);}
+  if(!g.en&&nm.en)g.en=nm.en;
+  /* divided carriageways cross at two nearby nodes: one junction point */
+  for(const id of shared){
+   const p=nodePos.get(id);
+   if(g.pts.every(q=>dist(p.lat,p.lon,q.lat,q.lon)>35))g.pts.push(p);
+  }
+ }
+ const pts=[...nodePos.values()];
+ const latSpan=Math.max(...pts.map(p=>p.lat))-Math.min(...pts.map(p=>p.lat));
+ const lonSpan=(Math.max(...pts.map(p=>p.lon))-Math.min(...pts.map(p=>p.lon)))*Math.cos(pts[0].lat*rad);
+ const byLat=latSpan>=lonSpan;
+ const list=[...groups.values()]
+  .map(g=>({name:g.name,en:g.en,pts:g.pts.length,
+   sort:g.pts.reduce((s,p)=>s+(byLat?p.lat:p.lon),0)/g.pts.length}))
+  .sort((a,b)=>a.sort-b.sort);
+ return{list,dir:byLat?'SN':'WE'};
+}
+async function loadJunctions(){
+ const street=currentStreet,seq=++junctionSeq;
+ const key=street.name+'|'+(street.district||'');
+ let data=junctionCache.get(key);
+ if(!data){
+  junctionPanelState={type:'loading',street};renderJunctionPanel();
+  try{data=await fetchJunctions(street);junctionCache.set(key,data);}
+  catch(e){
+   if(seq!==junctionSeq||currentStreet!==street)return;
+   junctionPanelState={type:'error',street,reason:failReason(e)};renderJunctionPanel();return;
+  }
+ }
+ if(seq!==junctionSeq||currentStreet!==street)return;
+ junctionPanelState={type:'data',street,data};renderJunctionPanel();
+}
+function renderJunctionPanel(){
+ const panel=$('junctionPanel');
+ if(!junctionPanelState)return;
+ const street=junctionPanelState.street;
+ panel.hidden=false;
+ if(junctionPanelState.type==='loading'){
+  panel.replaceChildren(el('div',t('junctionChecking',street.name),'junctionMsg'));return;
+ }
+ if(junctionPanelState.type==='error'){
+  const msg=el('div',t('junctionFail',junctionPanelState.reason||''),'junctionMsg');
+  const retry=el('button',t('retry'),'ghost');retry.type='button';
+  retry.onclick=()=>{junctionCache.delete(street.name+'|'+(street.district||''));loadJunctions();};
+  const act=el('div',null,'actions');act.append(retry);msg.append(act);
+  panel.replaceChildren(msg);return;
+ }
+ const data=junctionPanelState.data;
+ if(!data.list.length){
+  panel.replaceChildren(el('div',t('junctionNone',street.name),'junctionMsg'));return;
+ }
+ const head=el('div',t('junctionHead',street.name,districtName(street.district),
+  data.list.length,t(data.dir==='SN'?'dirSN':'dirWE')),'junctionHead');
+ const list=el('div',null,'junctionList');
+ list.setAttribute('role','listbox');
+ list.setAttribute('aria-label',t('junctionListAria',street.name));
+ data.list.forEach((it,i)=>{
+  const b=el('button');b.type='button';b.setAttribute('role','option');
+  if(selectedJunction===it.name)b.setAttribute('aria-current','true');
+  const nm=el('span',null,'jName');
+  const primary=(lang==='en'&&it.en)?it.en:it.name;
+  const secondary=(lang==='en'&&it.en)?it.name:it.en;
+  nm.append(document.createTextNode(primary));
+  if(secondary&&secondary!==primary)nm.append(el('small',' '+secondary));
+  b.append(el('span',String(i+1),'jNum'),nm);
+  if(it.pts>1)b.append(el('span',t('junctionPts',it.pts),'jPts'));
+  b.onclick=()=>{
+   selectedJunction=it.name;
+   $('roadB').value=(lang==='en'&&it.en)?it.en:it.name;
+   $('suggB').hidden=true;$('roadB').setAttribute('aria-expanded','false');
+   list.querySelectorAll('button').forEach(x=>x.removeAttribute('aria-current'));
+   b.setAttribute('aria-current','true');
+   $('engForm').requestSubmit();
+   $('engStatus').scrollIntoView({behavior:'smooth',block:'center'});
+  };
+  list.append(b);
+ });
+ panel.replaceChildren(head,list);
+}
+let engState=null,engSeq=0;
+const fmtLen=m=>m>=1000?t('lenKm',(m/1000).toFixed(1)):t('lenM',Math.round(m/10)*10);
+function connText(entry){
+ if(!entry.conn)return t('shortChecking');
+ if(entry.conn.names&&entry.conn.names.length)
+  return t('shortConnects',entry.conn.names.join(t('listSep')));
+ return t('shortRoad');
+}
+function renderEng(){
+ const box=$('engResults');clearMapsIn(box);box.replaceChildren();
+ if(!engState)return;
+ const a=engState.a,b=engState.b,list=engState.list;
+ if(engState.lengths.length){
+  const summary=el('div',null,'lenBox');summary.id='roadLengths';
+  summary.hidden=!engState.lengthOpen;
+  for(const entry of engState.lengths){
+   const line=el('p');
+   line.append(el('strong',t('roadLength',entry.name,fmtLen(entry.len))));
+   if(entry.short){entry.slot=el('span',connText(entry),'meta');line.append(entry.slot);}
+   summary.append(line);
+  }
+  summary.append(el('p',t('lengthNote'),'meta'));
+  const wrap=el('div',null,'cand');
+  const toggle=el('button',t(engState.lengthOpen?'hideLengths':'showLengths'),'ghost');
+  toggle.type='button';
+  toggle.setAttribute('aria-expanded',String(engState.lengthOpen));
+  toggle.setAttribute('aria-controls','roadLengths');
+  toggle.onclick=()=>{
+   engState.lengthOpen=!engState.lengthOpen;
+   summary.hidden=!engState.lengthOpen;
+   toggle.textContent=t(engState.lengthOpen?'hideLengths':'showLengths');
+   toggle.setAttribute('aria-expanded',String(engState.lengthOpen));
+  };
+  wrap.append(toggle,summary);
+  box.append(wrap);
+ }
+ list.slice(0,20).forEach((h,i)=>{
+  const g=hkGrid(h.lat,h.lon),div=el('div',null,'cand');
+  div.append(el('h2',t('candidate',i+1,a,b)),
+   el('p','WGS84: '+h.lat.toFixed(6)+', '+h.lon.toFixed(6),'coords'),
+   el('p','HK1980 Grid: E '+Math.round(g.e)+' m · N '+Math.round(g.n)+' m','coords'));
+  const record=a+' × '+b+' | WGS84 '+h.lat.toFixed(6)+', '+h.lon.toFixed(6)+' | HK1980 E '+Math.round(g.e)+' N '+Math.round(g.n)+' | OSM node '+h.id;
+  const act=el('div',null,'actions');
+  const copy=el('button',t('copyToc'),'ghost');copy.type='button';
+  copy.onclick=async()=>{try{await navigator.clipboard.writeText(record);copy.textContent=t('copied');}catch{copy.textContent=t('copyFail');}};
+  act.append(link('Google Maps','https://www.google.com/maps/search/?api=1&query='+h.lat+','+h.lon),
+   link('Apple Maps','https://maps.apple.com/?q='+h.lat+','+h.lon),copy);
+  div.append(act);
+  if(i===0)appendMap(div,h.lat,h.lon);
+  box.append(div);
+ });
+}
+$('engForm').addEventListener('submit',async ev=>{
+ ev.preventDefault();
+ const seq=++engSeq;
+ const a=tidy($('roadA').value),b=tidy($('roadB').value),box=$('engResults');
+ clearMapsIn(box);box.replaceChildren();engState=null;
+ if(!a||!b||a===b){setStatus('engStatus','engNeedTwo');return;}
+ $('engSearch').disabled=true;setStatus('engStatus','engChecking');
+ /* Hong Kong bbox + one clause per name key: identical results to the old
+    area-relation + key-regex query (verified 彌敦道 × 亞皆老街， same 339
+    ways) at a fraction of the server cost — heavy queries are what tip
+    the public endpoints into 504s. */
+ const clause=s=>keys.map(k=>`way(22.13,113.83,22.57,114.45)["highway"~"${engClassRe}"]["${k}"~${JSON.stringify(re(s))},i];`).join('');
+ const q=`[out:json][timeout:25];(${clause(a)}${clause(b)});out body geom;`;
+ let data;
+ try{data=await overpass(q);}
+ catch(e){if(seq!==engSeq)return;setStatus('engStatus','engFail',failReason(e));$('engSearch').disabled=false;return;}
+ if(seq!==engSeq)return;
+ $('engSearch').disabled=false;
+ const ways=data.elements.filter(w=>w.type==='way'&&w.tags&&w.nodes&&w.geometry);
+ const aa=ways.filter(w=>matches(w,a)),bb=ways.filter(w=>matches(w,b));
+ const idx=new Map();for(const w of aa)w.nodes.forEach((id,i)=>{const l=idx.get(id)||[];l.push(w.geometry[i]);idx.set(id,l);});
+ const hits=new Map();
+ for(const w of bb)w.nodes.forEach(id=>{for(const g of idx.get(id)||[]){
+  if(g&&!hits.has(id))hits.set(id,{id,lat:g.lat,lon:g.lon});}});
+ const list=[...hits.values()];
+ /* same street typed two ways （彌敦道 × Nathan Road, or a road × its own
+    segment): every node would "intersect" — ask for two streets */
+ if(aa.length&&bb.length){const aIds=new Set(aa.map(w=>w.id));
+  if(bb.every(w=>aIds.has(w.id))){setStatus('engStatus','engNeedTwo');return;}}
+ /* no junction: plain message only, no road lengths or other data */
+ if(!list.length){
+  setStatus('engStatus',!aa.length||!bb.length?'engStreetNotFound':'engNoJunction');return;
+ }
+ /* road length (only when a junction is found): sum of OSM-mapped segment
+    lengths for each searched road. Hidden by default behind a toggle —
+    shown only when the user asks for it. */
+ const roadLen=ws=>{const main=ws.filter(w=>w.tags.highway!=='footway'&&w.tags.highway!=='path');return (main.length?main:ws).reduce((s,w)=>{const g=w.geometry;for(let i=1;i<g.length;i++)if(g[i-1]&&g[i])s+=dist(g[i-1].lat,g[i-1].lon,g[i].lat,g[i].lon);return s;},0);};
+ const lengths=[];
+ for(const [name,ws] of [[a,aa],[b,bb]]){
+  if(!ws.length)continue;
+  const len=roadLen(ws);
+  lengths.push({name,ws,len,short:len<300,conn:null,slot:null});
+ }
+ engState={a,b,list,lengths,lengthOpen:false};
+ setStatus('engStatus','engFound',list.length);
+ renderEng();
+ /* short road: which named streets it connects to at its segment ends */
+ for(const entry of lengths.filter(e=>e.short)){
+  (async()=>{
+   try{
+    const ids=[...new Set(entry.ws.flatMap(w=>[w.nodes[0],w.nodes[w.nodes.length-1]]))].slice(0,60);
+    const cq=`[out:json][timeout:25];node(id:${ids.join(',')});way(bn)["highway"~"${engClassRe}"]["name"];out tags;`;
+    const cd=await overpass(cq);
+    const seen=new Set(),names=[];
+    for(const w of cd.elements){
+     if(w.type!=='way'||!w.tags||matches(w,a)||matches(w,b))continue;
+     const d=wayName(w).display;
+     if(d&&!seen.has(d.toLowerCase())){seen.add(d.toLowerCase());names.push(d);}
+    }
+    entry.conn={names:names.slice(0,6)};
+   }catch(e){entry.conn={names:[]};}
+   if(entry.slot)entry.slot.textContent=connText(entry);
+  })();
+ }
+});
+</script></body></html>
